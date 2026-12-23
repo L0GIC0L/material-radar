@@ -37,7 +37,7 @@ enum class ForecastModel(val label: String, val api: String) {
     BEST("Best match", "best_match"), ECMWF("ECMWF", "ecmwf_ifs025"), GFS("GFS", "gfs_seamless"), ICON("ICON", "icon_seamless"), GEM("GEM", "gem_seamless"),
 }
 
-enum class Clock(val label: String) { AUTO("Phone"), H12("12-hour"), H24("24-hour") }
+enum class Clock(val label: String) { AUTO("Auto"), H12("12-hour"), H24("24-hour") }
 
 /** Which weather warnings are sent as notifications. */
 enum class AlertLevel(val label: String) { OFF("Off"), EXTREME("Extreme"), SEVERE("Severe"), ALL("All") }
@@ -82,6 +82,8 @@ data class UiPrefs(
     val hours: Int = 48,
     val metric: HourMetric = HourMetric.TEMPERATURE,
     val model: ForecastModel = ForecastModel.BEST,
+    /** Opens the app on the radar instead of the weather. */
+    val startOnRadar: Boolean = false,
 
     // Units; null is what the phone's region uses
     val temp: TempUnit? = null,

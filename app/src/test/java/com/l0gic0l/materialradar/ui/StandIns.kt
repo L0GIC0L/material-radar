@@ -207,7 +207,8 @@ private val MODELS: String = run {
 class StandInLocator(var at: LatLon? = LatLon(40.4406, -79.9959)) : Locator {
     override var allowed = true
     override var allowedInBackground = false
-    override suspend fun find() = at
+    var asked = 0
+    override suspend fun find(): LatLon? { asked++; return at }
     override suspend fun name(at: LatLon): Pair<String, String>? = null
 }
 
@@ -216,14 +217,14 @@ val away = Place("5128581", "New York", "New York", LatLon(40.71, -74.0), "US", 
 val far = Place("2988507", "Paris", "Île-de-France", LatLon(48.85, 2.35), "FR", "Europe/Paris")
 
 /** The whole app on recorded data, at the time of the recordings. */
-fun modelOf(folder: File, prefs: UiPrefs = UiPrefs(dynamicColor = false), web: Web? = null, places: List<Place> = listOf(home, away, far), at: Instant = Fixtures.recorded): AppModel {
+fun modelOf(folder: File, prefs: UiPrefs = UiPrefs(dynamicColor = false), web: Web? = null, places: List<Place> = listOf(home, away, far), at: Instant = Fixtures.recorded, clock: () -> Instant = { at }): AppModel {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    val source = web ?: StormWeb { at.epochSecond }
-    val weather = Weather(source, Store(folder), scope, Dispatchers.Main.immediate) { at }
+    val source = web ?: StormWeb { clock().epochSecond }
+    val weather = Weather(source, Store(folder), scope, Dispatchers.Main.immediate, clock)
     weather.setPrefs { prefs }
     places.forEach(weather::addPlace)
     places.firstOrNull()?.let { weather.select(it.id) }
-    return AppModel(source, weather, StandInLocator(), scope, Dispatchers.Main.immediate, { at }, Fixtures.zone)
+    return AppModel(source, weather, StandInLocator(), scope, Dispatchers.Main.immediate, clock, Fixtures.zone)
 }
 
 /**
@@ -239,6 +240,13 @@ fun ComposeTestRule.until(seconds: Int = 15, condition: () -> Boolean) {
         mainClock.advanceTimeBy(160)
         waitForIdle()
     }
+    waitForIdle()
+}
+
+/** Lets [millis] go by for the app's own coroutines and for what moves. */
+fun ComposeTestRule.pass(millis: Long) {
+    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis))
+    mainClock.advanceTimeBy(millis)
     waitForIdle()
 }
 

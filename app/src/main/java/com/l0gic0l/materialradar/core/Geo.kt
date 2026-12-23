@@ -48,6 +48,18 @@ data class LatLon(val lat: Double, val lon: Double) {
 
     /** To about a kilometer, which is all a weather service needs to know. */
     fun coarse() = LatLon((lat * 100).roundToInt() / 100.0, (lon * 100).roundToInt() / 100.0)
+
+    companion object {
+        private const val NUMBER = """([-+]?\d{1,3}(?:\.\d+)?)\s*°?"""
+        private val WRITTEN = Regex("""([NS])?\s*$NUMBER\s*([NS])?(?:\s*,\s*|\s+)([EW])?\s*$NUMBER\s*([EW])?""", RegexOption.IGNORE_CASE)
+
+        /** Coordinates as people write them, such as 40.44, -79.99 or 40.44° N, 79.99° W; null for anything else. */
+        fun parse(text: String): LatLon? {
+            val (n, lat, north, e, lon, east) = WRITTEN.matchEntire(text.trim())?.destructured ?: return null
+            fun signed(value: String, side: String, minus: String) = value.toDouble() * if (side.equals(minus, true)) -1 else 1
+            return LatLon(signed(lat, n + north, "S"), signed(lon, e + east, "W")).takeIf { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
+        }
+    }
 }
 
 /** The square map of the web: x and y run from 0 at its top left corner to 1. */

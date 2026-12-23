@@ -72,7 +72,13 @@ class Weather(
     fun setPrefs(change: UiPrefs.() -> UiPrefs) = update { copy(prefs = prefs.change()) }
     fun select(id: String) = update { copy(selected = id) }
 
-    fun addPlace(place: Place) = update { copy(places = if (places.any { it.id == place.id }) places else places + place, selected = place.id) }
+    /** Saves [place], unless it is there already, and shows it. */
+    fun addPlace(place: Place) = update { copy(places = if (pages.any { it.id == place.id }) places else places + place, selected = place.id) }
+
+    /** Undoes [removePlace]: the place goes back to where it was in the list, and is the [chosen] one again if it was. */
+    fun putBack(place: Place, at: Int, chosen: Boolean) = update {
+        if (places.any { it.id == place.id }) this else copy(places = places.toMutableList().apply { add(at.coerceIn(0, size), place) }, selected = if (chosen) place.id else selected)
+    }
 
     fun removePlace(id: String) {
         update {
@@ -83,7 +89,8 @@ class Weather(
         forget(id)
     }
 
-    fun movePlace(from: Int, to: Int) = update { copy(places = places.toMutableList().apply { if (from in indices && to in indices) add(to, removeAt(from)) }) }
+    /** Puts the places in the order of [ids]. One that is not among them goes to the end. */
+    fun orderPlaces(ids: List<String>) = update { copy(places = places.sortedBy { p -> ids.indexOf(p.id).let { if (it < 0) ids.size else it } }) }
     fun renamePlace(id: String, name: String) = update { copy(places = places.map { if (it.id == id) it.copy(name = name) else it }) }
 
     /** The phone moved. The forecast is kept as long as it is still about the same area. */
@@ -91,6 +98,16 @@ class Weather(
         val old = _reports.value[Place.HERE]
         if (old != null && old.at.distanceTo(place.at) > SAME_AREA) forget(Place.HERE)
         update { copy(here = place, selected = selected ?: Place.HERE) }
+    }
+
+    /** The phone may have been carried elsewhere: if it is followed, its place moves along. */
+    suspend fun follow(locator: Locator) {
+        val here = _state.value.here ?: return
+        val at = locator.find() ?: return
+        if (at.distanceTo(here.at) <= SAME_AREA) return
+        val place = nameOf(at, locator::name).copy(id = Place.HERE)
+        // Someone may have taken it off the list in the meantime.
+        if (_state.value.here != null) setHere(place)
     }
 
     fun forgetHere() {
@@ -159,7 +176,12 @@ class Weather(
 
     suspend fun models(place: Place): ModelRuns = OpenMeteo.parseModels(web.text(OpenMeteo.modelsUrl(place.at), maxAge = AIR_AGE))
 
-    suspend fun search(name: String): List<Place> = if (name.isBlank()) emptyList() else OpenMeteo.parsePlaces(web.text(OpenMeteo.searchUrl(name, Locale.getDefault().language), maxAge = 86400))
+    /** The places of that name or ZIP code, or the one at those coordinates. */
+    suspend fun search(name: String): List<Place> {
+        if (name.isBlank()) return emptyList()
+        LatLon.parse(name)?.let { return listOf(nameOf(it)) }
+        return OpenMeteo.parsePlaces(web.text(OpenMeteo.searchUrl(name, Locale.getDefault().language), maxAge = 86400))
+    }
 
     /** The settings and places as text, to keep or to take to another phone. */
     fun backup(): String = StateJson.encodeToString(Backup.serializer(), Backup(state = _state.value.copy(here = null, camera = null)))

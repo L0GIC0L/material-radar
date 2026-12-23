@@ -47,15 +47,15 @@ import kotlinx.coroutines.flow.first
 internal fun roomForLargeTitle(): Boolean = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } >= 600.dp
 
 /**
- * A screen with a back arrow and a large title that shrinks into the bar as the page scrolls, or while
- * [typing] needs the room; [actions] sit at the end of the bar. A [bottomBar] and a [floating] button
+ * A screen with a back arrow, unless [onBack] is null, and a large title that shrinks into the bar as the page
+ * scrolls, or while [typing] needs the room; [actions] sit at the end of the bar. A [bottomBar] and a [floating] button
  * stay where they are while the page scrolls.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PageScaffold(
     title: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
     messages: SnackbarHostState? = null,
@@ -74,7 +74,7 @@ internal fun PageScaffold(
         val least = snapshotFlow { bar.heightOffsetLimit }.first { it > -Float.MAX_VALUE }
         animate(bar.heightOffset, least, animationSpec = shrink) { offset, _ -> bar.heightOffset = offset }
     }
-    val back: @Composable () -> Unit = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
+    val back: @Composable () -> Unit = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } }
     Scaffold(
         modifier = Modifier.nestedScroll(behaviour.nestedScrollConnection),
         contentWindowInsets = WindowInsets.safeDrawing,

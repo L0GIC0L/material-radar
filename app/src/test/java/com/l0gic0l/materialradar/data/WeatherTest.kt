@@ -2,6 +2,7 @@ package com.l0gic0l.materialradar.data
 
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.core.LatLon
+import com.l0gic0l.materialradar.ui.StandInLocator
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -37,6 +38,7 @@ class FakeWeb : Web {
             "air-quality" in url -> Fixtures.text("weather/air.json")
             "geocoding" in url -> Fixtures.text("weather/places.json")
             "alerts/active" in url -> Fixtures.text("weather/alerts.json")
+            "/points/" in url -> """{"properties":{"relativeLocation":{"properties":{"city":"Pittsburgh","state":"PA"}}}}"""
             "v1/forecast" in url -> forecast
             else -> throw WebError(404)
         }.encodeToByteArray()
@@ -167,7 +169,7 @@ class WeatherTest {
         assertEquals(listOf("om1", "om2"), weather.state.value.places.map { it.id })
         assertEquals("the one added last is shown", "om1", weather.state.value.selected)
         weather.refresh(berlin)
-        weather.movePlace(1, 0)
+        weather.orderPlaces(listOf("om2", "om1"))
         assertEquals(listOf("om2", "om1"), weather.state.value.places.map { it.id })
         weather.select("om2")
         weather.removePlace("om2")
@@ -225,5 +227,62 @@ class WeatherTest {
         assertFalse(other.restore("not a backup"))
         assertFalse(other.restore("{\"a\":1}"))
         assertEquals(10, other.state.value.prefs.days)
+    }
+
+    @Test
+    fun coordinatesAreFoundLikeNames() = runTest {
+        val w = weather()
+        val found = w.search(" 40.44, -79.99 ")
+        assertEquals(listOf("Pittsburgh"), found.map { it.name })
+        assertEquals(LatLon(40.44, -79.99), found.single().at)
+        // A ZIP code is a name like any other, and a latitude ends at the pole.
+        assertEquals(emptyList<Place>(), w.search("95.0, 10.0").filter { it.at.lat > 90 })
+        assertTrue(w.search("15222").isNotEmpty())
+    }
+
+    @Test
+    fun whatWasRemovedGoesBackWhereItWas() = runTest {
+        val w = weather()
+        val places = listOf("a", "b", "c").map { Place(it, it, "", LatLon(40.0 + it[0].code / 100.0, -80.0)) }
+        places.forEach(w::addPlace)
+        w.select("b")
+        w.removePlace("b")
+        assertEquals("c", w.state.value.selected)
+        w.putBack(places[1], 1, chosen = true)
+        assertEquals(listOf("a", "b", "c"), w.state.value.places.map { it.id })
+        assertEquals("b", w.state.value.selected)
+    }
+
+    @Test fun thePlaceOfThePhoneMovesAlongWithIt() = runTest {
+        val weather = weather()
+        val phone = StandInLocator(at = LatLon(40.4406, -79.9959))
+        weather.follow(phone)
+        assertEquals("a phone nobody wants to follow is not even looked for", 0, phone.asked)
+
+        weather.setHere(berlin.copy(id = Place.HERE))
+        weather.refresh(weather.state.value.here!!)
+        assertNotNull(weather.reports.value[Place.HERE])
+        weather.follow(phone)
+        assertEquals("Pittsburgh", weather.state.value.here!!.name)
+        assertEquals(Place.HERE, weather.state.value.here!!.id)
+        assertNull("the weather of Berlin is not that of Pittsburgh", weather.reports.value[Place.HERE])
+
+        web.asked.clear()
+        phone.at = LatLon(40.4500, -79.9959)
+        weather.follow(phone)
+        assertEquals("a walk of a kilometer changes nothing", 40.4406, weather.state.value.here!!.at.lat, 1e-9)
+        phone.at = null
+        weather.follow(phone)
+        assertEquals("nor does a phone that cannot be found", "Pittsburgh", weather.state.value.here!!.name)
+        assertEquals(0, web.asked.size)
+    }
+
+    @Test fun aPlaceIsNotSavedTwice() = runTest {
+        val weather = weather()
+        weather.setHere(berlin.copy(id = Place.HERE))
+        weather.addPlace(pittsburgh)
+        weather.addPlace(weather.state.value.here!!)
+        assertEquals(listOf(pittsburgh), weather.state.value.places)
+        assertEquals("it is only chosen", Place.HERE, weather.state.value.current?.id)
     }
 }

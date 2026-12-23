@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What the screens share. It lives as long as the app's window, however often the phone is folded. */
@@ -38,6 +39,9 @@ class AppModel(
 
     /** A radar of its own for a small map, that lives as long as [scope]. It plays slowly, as it has few pictures. */
     fun smallRadar(scope: CoroutineScope) = RadarEngine(web, scope, compute, pace = 3f) { clock().epochSecond }
+
+    val mayLocate get() = locator.allowed
+    val mayFollow get() = locator.allowedInBackground
 
     /** While the phone looks for where it is. */
     var locating by mutableStateOf(false)
@@ -70,6 +74,18 @@ class AppModel(
             } finally {
                 locating = false
             }
+        }
+    }
+
+    /** Keeps the chosen place up to date for as long as the app is in front, and its place that of the phone, if that is followed. */
+    suspend fun stayCurrent() {
+        viewModelScope.launch {
+            weather.follow(locator)
+            weather.state.value.here?.let { weather.refresh(it) }
+        }
+        while (true) {
+            weather.state.value.current?.let { refresh(it) }
+            delay(60_000)
         }
     }
 

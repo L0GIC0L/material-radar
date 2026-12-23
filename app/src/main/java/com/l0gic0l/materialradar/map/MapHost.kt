@@ -41,6 +41,9 @@ class MapState(start: Camera) {
     var smooth by mutableStateOf(true)
     var turns by mutableStateOf(false)
 
+    /** Takes a picture of what can be seen, while there is a map to see. */
+    var picture by mutableStateOf<(suspend () -> Bitmap?)?>(null)
+
     /** Called when the map came to rest, when it was touched, and when there is one to paint on or no longer. */
     var onRest: (Viewport) -> Unit = {}
     var onTap: (LatLon) -> Unit = {}

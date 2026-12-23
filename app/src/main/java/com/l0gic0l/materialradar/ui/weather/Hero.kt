@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -93,7 +94,7 @@ internal fun Hero(
     val units = LocalUnits.current
     val type = MaterialTheme.typography
     val low = high < 300.dp
-    Box(modifier.semantics(mergeDescendants = true) {}) {
+    Box(modifier.testTag("hero").semantics(mergeDescendants = true) {}) {
         SkyScene(sky, Modifier.matchParentSize().graphicsLayer { translationY = gone() * 0.35f }, active, open, slide)
         Column(
             Modifier.fillMaxWidth().heightIn(min = high).graphicsLayer { translationY = gone() * 0.2f; alpha = (1 - gone() / (size.height * 0.62f)).coerceIn(0f, 1f) }

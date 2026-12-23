@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -24,7 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Colorize
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Tag
+import androidx.compose.material.icons.rounded.Reorder
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -55,8 +57,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.l0gic0l.materialradar.data.AccentColor
+import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.ui.expressive.Badge
 import com.l0gic0l.materialradar.ui.expressive.ConnectedChoice
+import com.l0gic0l.materialradar.ui.expressive.ReorderList
 import com.l0gic0l.materialradar.ui.expressive.RollingText
 import com.l0gic0l.materialradar.ui.expressive.ShapeBadge
 import com.l0gic0l.materialradar.ui.expressive.rememberMorphingShape
@@ -132,20 +136,44 @@ internal fun ActionRow(title: String, subtitle: String?, icon: ImageVector, onCl
     RowFrame(title, subtitle, icon, Modifier.clickable(role = Role.Button, onClick = onClick))
 }
 
-/** A whole number on a slider, with the number rolling along beside its name. */
+/** Something with a [value] that a tap changes elsewhere. */
 @Composable
-internal fun NumberRow(title: String, subtitle: String?, icon: ImageVector, value: Int, range: IntRange, onChange: (Int) -> Unit) {
+internal fun ValueRow(title: String, subtitle: String?, icon: ImageVector, value: String, enabled: Boolean = true, onClick: () -> Unit) {
+    RowFrame(title, subtitle, icon, Modifier.clickable(enabled, role = Role.Button, onClick = onClick), enabled = enabled) {
+        RollingText(value, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** A percentage on a slider, in steps of five. */
+@Composable
+internal fun PercentRow(title: String, subtitle: String?, icon: ImageVector, value: Int, range: IntRange, onChange: (Int) -> Unit) {
     Column {
-        RowFrame(title, subtitle, icon) {
-            RollingText("$value", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary)
-        }
+        RowFrame(title, subtitle, icon) { RollingText("$value%", style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), color = MaterialTheme.colorScheme.primary) }
         Slider(
-            value = value.toFloat(),
-            onValueChange = { onChange(it.roundToInt()) },
-            valueRange = range.first.toFloat()..range.last.toFloat(),
-            steps = range.last - range.first - 1,
+            value.toFloat(), { onChange((it / 5).roundToInt() * 5) }, valueRange = range.first.toFloat()..range.last.toFloat(),
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 8.dp).semantics { contentDescription = title },
         )
+    }
+}
+
+/** The cards of the weather page: in order, and which of them are there at all. */
+@Composable
+internal fun CardsRow(prefs: UiPrefs, change: (UiPrefs.() -> UiPrefs) -> Unit) {
+    Column {
+        RowFrame("Cards and their order", "Drag them into place, and switch off what you don't need", Icons.Rounded.Reorder)
+        ReorderList(
+            prefs.orderedCards, { it }, { it.label }, { order -> change { copy(cards = order) } }, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ) { card ->
+            val shown = card !in prefs.hiddenCards
+            Row(
+                Modifier.weight(1f).fillMaxHeight().toggleable(shown, role = Role.Checkbox) { on -> change { copy(hiddenCards = if (on) hiddenCards - card else hiddenCards + card) } }.padding(start = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(shown, onCheckedChange = null)
+                Text(card.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 14.dp).alpha(if (shown) 1f else 0.6f))
+            }
+        }
     }
 }
 

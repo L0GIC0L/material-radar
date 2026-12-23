@@ -42,6 +42,8 @@ class ScreenMotion {
     /** Where the finger last came down, as fractions of the window. */
     private var touch = TransformOrigin.Center
 
+    internal val lastTouch get() = touch
+
     /** The point each open screen grew out of, so that it shrinks back into it. */
     private val origins = HashMap<String, TransformOrigin>()
 

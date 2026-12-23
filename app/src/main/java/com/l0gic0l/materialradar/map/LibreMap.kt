@@ -69,8 +69,9 @@ class LibreMap(context: Context) : MapHost {
                 m.addOnMapClickListener { state.onTap(LatLon(it.latitude, it.longitude)); true }
                 m.addOnMapLongClickListener { state.onHold(LatLon(it.latitude, it.longitude)); true }
                 map = m
+                state.picture = { suspendCancellableCoroutine { c -> m.snapshot { if (c.isActive) c.resume(it) } } }
             }
-            onDispose { state.onScreen(null) }
+            onDispose { state.onScreen(null); state.picture = null }
         }
 
         AndroidView({ view }, modifier.onSizeChanged { state.sized(with(density) { DpSize(it.width.toDp(), it.height.toDp()) }) })

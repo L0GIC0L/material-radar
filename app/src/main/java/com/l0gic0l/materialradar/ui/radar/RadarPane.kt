@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,11 +40,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Navigation
 import androidx.compose.material.icons.rounded.SettingsInputAntenna
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,12 +64,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -109,10 +111,16 @@ internal enum class Panel { LAYERS, STATIONS, PAST, TAPPED }
 
 /**
  * The radar: the map, and on it the time, the tools and the panels. While it is not [visible] it stays as it is
- * and does no work. Half folded like a laptop, the map stands above the hinge and everything to touch lies below.
+ * and does no work. Half folded like a laptop, the map stands above the hinge and everything to touch lies below;
+ * half folded like a book, the map keeps to the right of the hinge, and with [desk] the tools lie to the left of it.
+ * [framed] makes the map a card that keeps clear of the status bar. While the pane changes its width, [steady] is the
+ * width of the map, which then need not be drawn anew for every step.
  */
 @Composable
-fun RadarPane(app: AppModel, visible: Boolean, modifier: Modifier = Modifier, onForecast: (Place) -> Unit = {}, onLocate: () -> Unit = {}, onCredits: () -> Unit = {}, onShare: (() -> Unit)? = null) {
+fun RadarPane(
+    app: AppModel, visible: Boolean, modifier: Modifier = Modifier, desk: Boolean = true, framed: Boolean = false, steady: Dp? = null,
+    onForecast: (Place) -> Unit = {}, onLocate: () -> Unit = {}, onCredits: () -> Unit = {}, onShare: (() -> Unit)? = null,
+) {
     val model = app.radar
     val prefs = LocalPrefs.current
     val units = LocalUnits.current
@@ -138,23 +146,38 @@ fun RadarPane(app: AppModel, visible: Boolean, modifier: Modifier = Modifier, on
     val host = LocalMapHost.current
     val map = remember(host) { movableContentOf { m: Modifier, on: Boolean -> if (host != null) host.Map(model.map, on, m) else Box(m) } }
     val controls = Controls(app, state, overlays, data.current, panel, ::toggle, ::close, onForecast, onLocate, onCredits, onShare)
-    if (LocalRoom.current == Room.TABLETOP) {
-        HingeSplit(false, currentFold().hinge, modifier.background(MaterialTheme.colorScheme.background), first = { m ->
-            Box(m) {
-                map(Modifier.fillMaxSize(), visible)
-                Wind(app, overlays, visible)
-                MapFurniture(controls, bottom = 0.dp, tall = false)
-                Credit(controls, Modifier.align(Alignment.BottomStart))
-            }
-        }, second = { m -> Desk(controls, m) })
-    } else {
-        BoxWithConstraints(modifier) {
+    val alone: @Composable (Modifier) -> Unit = { m ->
+        Box(m) {
             map(Modifier.fillMaxSize(), visible)
+            Wind(app, overlays, visible)
+            MapFurniture(controls, bottom = 0.dp, tall = null)
+            Credit(controls, Modifier.align(Alignment.BottomStart).padding(2.dp))
+        }
+    }
+    val whole: @Composable (Modifier) -> Unit = { m ->
+        BoxWithConstraints(m) {
+            map(Modifier.steady(steady).fillMaxSize(), visible)
             Wind(app, overlays, visible)
             Over(controls, maxWidth, maxHeight)
         }
     }
+    val card = if (framed) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom)).padding(top = 8.dp, end = 12.dp, bottom = 12.dp).clip(corner(28.dp)) else Modifier
+    val ground = MaterialTheme.colorScheme.background
+    when (LocalRoom.current) {
+        Room.TABLETOP -> HingeSplit(false, currentFold().hinge, modifier.background(ground), first = alone, second = { m -> Desk(controls, m) })
+        Room.BOOK -> HingeSplit(true, currentFold().hinge, modifier, first = { m ->
+            // The box is there without the desk too, or the map would take its half.
+            Box(m) { AnimatedVisibility(desk, enter = fadeIn() + slideInHorizontally { -it / 3 }, exit = fadeOut() + slideOutHorizontally { -it / 3 }) { SideDesk(controls, Modifier.fillMaxSize().background(ground)) } }
+        }, second = { m -> (if (desk) alone else whole)(m.then(card)) })
+        else -> whole(modifier.then(card))
+    }
     KeepInView(model, panel)
+}
+
+/** Something that is [width] wide whatever room there is, and stays in the middle of it. */
+private fun Modifier.steady(width: Dp?): Modifier = if (width == null) this else layout { it, room ->
+    val placed = it.measure(Constraints.fixed(width.roundToPx().coerceAtLeast(room.maxWidth), room.maxHeight))
+    layout(room.maxWidth, room.maxHeight) { placed.place((room.maxWidth - placed.width) / 2, 0) }
 }
 
 /** What the pieces over the map need to know, in one place. */
@@ -178,7 +201,6 @@ private fun Wind(app: AppModel, overlays: OverlayState, visible: Boolean) {
 private fun Over(c: Controls, width: Dp, height: Dp) {
     val side = width >= 640.dp
     val low = height < 480.dp
-    val room = WindowInsets.safeDrawing.asPaddingValues()
     val slide = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
     Box(Modifier.fillMaxSize()) {
         MapFurniture(c, bottom = if (low) 0.dp else 190.dp, tall = !low)
@@ -200,7 +222,7 @@ private fun Over(c: Controls, width: Dp, height: Dp) {
         ) { p ->
             if (p != null) PanelOf(
                 p, c, side,
-                if (side) Modifier.padding(top = room.calculateTopPadding() + 12.dp, bottom = 12.dp, end = 12.dp).width(360.dp).heightIn(max = height)
+                if (side) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)).padding(top = 12.dp, bottom = 12.dp, end = 12.dp).width(360.dp).heightIn(max = height)
                 else Modifier.fillMaxWidth().widthIn(max = 640.dp).heightIn(max = if (low) height * 0.92f else height * 0.6f),
             )
         }
@@ -219,6 +241,16 @@ private fun Desk(c: Controls, modifier: Modifier) {
     }
 }
 
+/** The left half when the phone is held like a book: the same things below each other. */
+@Composable
+private fun SideDesk(c: Controls, modifier: Modifier) {
+    Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        MapCard { TimelineCard(c, Modifier.padding(16.dp)) }
+        Tools(c, tall = false, open = c.panel ?: Panel.LAYERS)
+        PanelOf(c.panel ?: Panel.LAYERS, c, true, Modifier.fillMaxWidth().weight(1f), closes = c.panel != null)
+    }
+}
+
 @Composable
 private fun TimelineCard(c: Controls, modifier: Modifier) {
     val prefs = LocalPrefs.current.radar
@@ -233,13 +265,13 @@ private fun TimelineCard(c: Controls, modifier: Modifier) {
     }
 }
 
-/** The chips along the top and the tools at the side. */
+/** The chips along the top, and the tools at the side unless they are somewhere else, where [tall] is null. */
 @Composable
-private fun MapFurniture(c: Controls, bottom: Dp, tall: Boolean) {
+private fun MapFurniture(c: Controls, bottom: Dp, tall: Boolean?) {
     Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(start = 12.dp, end = 12.dp, top = 8.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { Chips(c) }
-        AnimatedVisibility(LocalRoom.current != Room.TABLETOP && c.panel == null, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f), modifier = Modifier.padding(start = 8.dp, bottom = bottom)) {
-            Tools(c, tall)
+        AnimatedVisibility(tall != null && c.panel == null, enter = fadeIn() + scaleIn(initialScale = 0.8f), exit = fadeOut() + scaleOut(targetScale = 0.8f), modifier = Modifier.padding(start = 8.dp, bottom = bottom)) {
+            Tools(c, tall == true)
         }
     }
 }
@@ -275,7 +307,7 @@ private fun Tools(c: Controls, tall: Boolean, open: Panel? = c.panel) {
         if (c.app.locating) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(32.dp)) } else Tool(Icons.Rounded.MyLocation, "Where I am", false, c.onLocate)
         Tool(Icons.Rounded.SettingsInputAntenna, "Radar stations", open == Panel.STATIONS || c.state.mode is Mode.Site) { c.toggle(Panel.STATIONS) }
         Tool(Icons.Rounded.History, "Past storms", open == Panel.PAST || c.state.mode is Mode.Past) { c.toggle(Panel.PAST) }
-        if (c.onShare != null) Tool(Icons.Rounded.IosShare, "Share this picture", false, c.onShare)
+        if (c.onShare != null) Tool(Icons.Rounded.Share, "Share this picture", false, c.onShare)
         if (turned) Tool(Icons.Rounded.Navigation, "Turn north up", true) { model.map.north() }
     }
     Surface(shape = corner(28.dp), color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f), contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 4.dp) {

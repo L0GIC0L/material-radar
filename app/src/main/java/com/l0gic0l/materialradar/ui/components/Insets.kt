@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /** App bar insets that also keep clear of display cutouts in landscape. */
 val appBarInsets: WindowInsets
@@ -26,9 +28,12 @@ val appBarInsets: WindowInsets
 val bottomInsets: WindowInsets
     @Composable get() = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
 
+/** Whether a page reaches down to the edge of the screen, and not only to the app's own bar. */
+val LocalReachesBottom = compositionLocalOf { true }
+
 /** The height of the navigation bar, to add to the end of a list. */
 val barRoom: Dp
-    @Composable get() = bottomInsets.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+    @Composable get() = if (LocalReachesBottom.current) bottomInsets.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding() else 0.dp
 
 /** Keeps a page clear of a Scaffold's bars and of Android's keyboard, but lets it run on under the navigation bar. */
 @Composable

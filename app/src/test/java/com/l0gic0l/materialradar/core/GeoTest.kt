@@ -34,6 +34,13 @@ class GeoTest {
         assertEquals("northwest", compassWord(315.0))
     }
 
+    @Test fun coordinatesAsPeopleWriteThem() {
+        for (text in listOf("40.44, -79.99", " 40.44 -79.99 ", "40.44° N, 79.99° W", "40.44N 79.99W", "n40.44 w79.99")) assertEquals(text, LatLon(40.44, -79.99), LatLon.parse(text))
+        assertEquals(LatLon(-33.0, 151.0), LatLon.parse("33 S, 151 E"))
+        // Neither a ZIP code, nor a name with numbers in it, nor somewhere off the globe.
+        for (text in listOf("15222", "15222-1234", "", "40.44", "Route 66, 12", "95.0, 10.0", "40, 181", "40.44, -79.99, 3")) assertEquals(text, null, LatLon.parse(text))
+    }
+
     /** Weather services need no more than about a kilometer. */
     @Test fun coarseHidesTheHouse() = assertEquals(LatLon(40.44, -80.0), pittsburgh.coarse())
 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.l0gic0l.materialradar.data.MapStyle
 import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.RadarColors
@@ -104,7 +106,7 @@ private fun Tile(chosen: Boolean, name: String, onClick: () -> Unit, modifier: M
 }
 
 /** A coast with two roads, in the colors of the map. */
-private fun DrawScope.miniature(style: MapStyle, c: MapColors) {
+internal fun DrawScope.miniature(style: MapStyle, c: MapColors) {
     val w = size.width
     val h = size.height
     val land = when (style) { MapStyle.SATELLITE -> Color(0xFF2F4630); MapStyle.TERRAIN -> Color(c.wood); else -> Color(c.land) }
@@ -167,7 +169,8 @@ internal fun Switchable(title: String, note: String, icon: ImageVector, on: Bool
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (on) Icons.Rounded.Check else icon, null, Modifier.padding(end = 8.dp).height(20.dp))
-                    Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val style = MaterialTheme.typography.titleSmall
+                    Text(title, style = style, autoSize = TextAutoSize.StepBased(11.sp, style.fontSize, 0.25.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
                 Text(note, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             }
