@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
@@ -22,7 +20,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 /**
  * One choice out of a few, as Material's connected button group: the chosen button turns into a
@@ -57,20 +54,13 @@ fun ConnectedChoice(
                         },
                         icon = icons?.let { { Icon(it[i], contentDescription = null, modifier = Modifier.size(18.dp)) } },
                         colors = colours,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
                         modifier = Modifier.weight(1f).semantics {
                             role = Role.RadioButton
                             this.selected = chosen
                         },
                     ) {
-                        // Long labels and large fonts shrink rather than lose letters.
-                        Text(
-                            options[i],
-                            maxLines = 1,
-                            softWrap = false,
-                            style = MaterialTheme.typography.labelLarge,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 14.sp, stepSize = 0.5.sp),
-                        )
+                        Fitting(options[i], style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }

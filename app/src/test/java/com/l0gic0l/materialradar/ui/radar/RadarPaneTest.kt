@@ -272,7 +272,7 @@ class RadarPaneTest {
         compose.onNodeWithText("Drizzle").assertDoesNotExist()
         compose.onNodeWithText("Dry").assertDoesNotExist()
         compose.onNodeWithText("Live", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("It tries again by itself").assertExists()
+        compose.onNodeWithText("Trying again").assertExists()
         compose.onRoot().performTouchInput { click(Offset(width * 0.55f, height * 0.42f)) }
         compose.until { app.radar.tapped?.loading == false }
         compose.waitForIdle()

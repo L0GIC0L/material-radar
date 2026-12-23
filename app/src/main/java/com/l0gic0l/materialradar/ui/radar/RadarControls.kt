@@ -17,7 +17,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
@@ -42,15 +41,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.l0gic0l.materialradar.data.MapStyle
 import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.RadarColors
 import com.l0gic0l.materialradar.map.MapColors
 import com.l0gic0l.materialradar.radar.Kind
 import com.l0gic0l.materialradar.radar.RadarPalette
+import com.l0gic0l.materialradar.ui.expressive.Fitting
 import com.l0gic0l.materialradar.ui.theme.LocalCorners
 import kotlin.math.roundToInt
 
@@ -79,10 +77,7 @@ private fun Tile(chosen: Boolean, name: String, onClick: () -> Unit, modifier: M
     val shape = RoundedCornerShape(round.coerceAtLeast(0.dp))
     Column(modifier.clip(RoundedCornerShape(12.dp)).selectable(chosen, role = Role.RadioButton, onClick = onClick).padding(bottom = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.border(3.dp, ring, shape).padding(5.dp).clip(RoundedCornerShape((round - 4.dp).coerceAtLeast(0.dp)))) { picture() }
-        Text(
-            name, style = MaterialTheme.typography.labelMedium, fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium,
-            color = if (chosen) scheme.primary else scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp),
-        )
+        Fitting(name, Modifier.padding(top = 4.dp), MaterialTheme.typography.labelMedium.copy(fontWeight = if (chosen) FontWeight.Bold else FontWeight.Medium), if (chosen) scheme.primary else scheme.onSurfaceVariant)
     }
 }
 
@@ -150,8 +145,7 @@ internal fun Switchable(title: String, note: String, icon: ImageVector, on: Bool
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(if (on) Icons.Rounded.Check else icon, null, Modifier.padding(end = 8.dp).height(20.dp))
-                    val style = MaterialTheme.typography.titleSmall
-                    Text(title, style = style, autoSize = TextAutoSize.StepBased(11.sp, style.fontSize, 0.25.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    Fitting(title, style = MaterialTheme.typography.titleSmall)
                 }
                 Text(note, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
             }

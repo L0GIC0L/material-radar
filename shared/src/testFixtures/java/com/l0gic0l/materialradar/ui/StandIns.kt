@@ -249,9 +249,9 @@ fun ComposeTestRule.pass(millis: Long) {
     waitForIdle()
 }
 
-/** What stands on the screen with a part missing, because it ends in dots or runs out of its room. */
+/** What stands on the screen with a part missing, because it ends in dots or runs out of its room, or not at all, because no room was left for it. */
 fun ComposeTestRule.cutShort(): List<String> =
-    onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().filter { n -> n.boundsInRoot.let { it.width > 1 && it.height > 1 } }.mapNotNull { n ->
+    onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().filter { n -> n.size.height < 2 || n.boundsInRoot.let { it.width > 1 && it.height > 1 } }.mapNotNull { n ->
         val laid = mutableListOf<TextLayoutResult>().also { n.config[SemanticsActions.GetTextLayoutResult].action!!(it) }.first()
-        laid.layoutInput.text.text.takeIf { laid.multiParagraph.didExceedMaxLines || (0 until laid.lineCount).any { laid.isLineEllipsized(it) || laid.getLineRight(it) - laid.getLineLeft(it) > laid.size.width + 1 } }
+        laid.layoutInput.text.text.takeIf { laid.multiParagraph.didExceedMaxLines || laid.multiParagraph.height > laid.size.height + 1 || (0 until laid.lineCount).any { laid.isLineEllipsized(it) || laid.getLineRight(it) - laid.getLineLeft(it) > laid.size.width + 1 } }
     }

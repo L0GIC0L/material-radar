@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,6 +62,7 @@ import com.l0gic0l.materialradar.radar.Site
 import com.l0gic0l.materialradar.radar.Tapped
 import com.l0gic0l.materialradar.radar.Telling
 import com.l0gic0l.materialradar.ui.expressive.Badge
+import com.l0gic0l.materialradar.ui.expressive.Fitting
 import com.l0gic0l.materialradar.ui.expressive.ShapeBadge
 import com.l0gic0l.materialradar.ui.expressive.stackShape
 import com.l0gic0l.materialradar.ui.theme.LocalUnits
@@ -111,16 +113,17 @@ internal fun TapContent(
     }
     Ahead(tapped.forecast, tapped.loading, now, Modifier.padding(top = 10.dp))
     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onOpen, Modifier.weight(1f), enabled = tapped.name != null) { Text("Full forecast", maxLines = 1) }
-        FilledTonalButton(onSave, Modifier.weight(1f), enabled = tapped.name != null && !saved) {
+        val tight = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        Button(onOpen, Modifier.weight(1f), enabled = tapped.name != null, contentPadding = tight) { Fitting("Full forecast") }
+        FilledTonalButton(onSave, Modifier.weight(1f), enabled = tapped.name != null && !saved, contentPadding = tight) {
             Icon(if (saved) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkAdd, null, Modifier.padding(end = 8.dp).size(20.dp))
-            Text(if (saved) "Saved" else "Save place", maxLines = 1)
+            Fitting(if (saved) "Saved" else "Save place")
         }
     }
     tapped.near?.let { site ->
         TextButton({ onStation(site) }, Modifier.fillMaxWidth()) {
             Icon(Icons.Rounded.SettingsInputAntenna, null, Modifier.padding(end = 8.dp).size(20.dp))
-            Text("Look through ${site.id} ${site.name}", maxLines = 1)
+            Fitting("Look through ${site.id} ${site.name}")
         }
     }
 }

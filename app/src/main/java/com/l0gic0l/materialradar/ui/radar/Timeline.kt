@@ -70,6 +70,7 @@ import com.l0gic0l.materialradar.radar.LegendBar
 import com.l0gic0l.materialradar.radar.LoopState
 import com.l0gic0l.materialradar.radar.Mode
 import com.l0gic0l.materialradar.ui.expressive.RollingText
+import com.l0gic0l.materialradar.ui.expressive.fitted
 import com.l0gic0l.materialradar.ui.expressive.rememberMorphingShape
 import com.l0gic0l.materialradar.ui.motion.pressScale
 import com.l0gic0l.materialradar.ui.motion.rememberTick
@@ -77,6 +78,8 @@ import com.l0gic0l.materialradar.ui.theme.LocalUnits
 import com.l0gic0l.materialradar.ui.theme.corner
 import java.time.Instant
 import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import kotlin.math.roundToInt
 
 /**
@@ -96,15 +99,19 @@ internal fun Timeline(
     onRelease: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val (time, sub) = SlotWords.of(state, now, LocalUnits.current, zone)
+    val units = LocalUnits.current
+    val (time, sub) = SlotWords.of(state, now, units, zone)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             PlayButton(state.playing, state.slots.size > 1, onPlay)
-            Column(Modifier.weight(1f).padding(start = 14.dp, end = 4.dp)) {
-                // While it plays the digits would only be a blur of rolling numbers.
-                if (state.playing) Text(time, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-                else RollingText(time, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
-                Text(sub, style = MaterialTheme.typography.labelLarge, color = if (state.slot?.ahead == true) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            BoxWithConstraints(Modifier.weight(1f).padding(start = 14.dp, end = 4.dp)) {
+                val large = fitted(MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), constraints.maxWidth, time, units.time(LONG))
+                val small = fitted(MaterialTheme.typography.labelLarge, constraints.maxWidth, sub, "Forecast, in 45 min", "Forecast, in 17½ h")
+                Column {
+                    // While it plays the digits would only be a blur of rolling numbers.
+                    if (state.playing) Text(time, style = large, maxLines = 1) else RollingText(time, style = large)
+                    Text(sub, style = small, color = if (state.slot?.ahead == true) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
             }
             IconButton({ onSeek(state.index - 1) }, enabled = state.index > 0) { Icon(Icons.Rounded.ChevronLeft, "Earlier picture") }
             IconButton({ onSeek(state.index + 1) }, enabled = state.index < state.slots.lastIndex) { Icon(Icons.Rounded.ChevronRight, "Later picture") }
@@ -112,6 +119,9 @@ internal fun Timeline(
         Scrubber(state, at, strip, zone, "$time, $sub", onSeek, onScrub, onRelease, Modifier.padding(top = 6.dp))
     }
 }
+
+/** No time of day takes more room. */
+private val LONG = ZonedDateTime.of(2000, 1, 1, 0, 48, 0, 0, ZoneOffset.UTC)
 
 /** A circle while it rests, a cookie while it plays. */
 @Composable

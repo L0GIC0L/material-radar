@@ -133,7 +133,7 @@ internal fun RadarPage(app: AppModel, ways: Ways) {
     val explored = LocalContext.current.let { c -> remember(c) { c.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true } }
     LaunchedEffect(state.playing, bare, touches) { if (state.playing && !bare && !explored) { delay(PATIENCE); bare = true } }
 
-    val (time, sub) = SlotWords.of(state, now, units, app.zone, brief = true)
+    val (time, sub) = SlotWords.of(state, now, units, app.zone, why = true)
     val level = with(LocalDensity.current) { LEVEL.toPx() }
     val place = data.current
     ScreenScaffold(

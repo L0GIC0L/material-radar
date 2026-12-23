@@ -86,8 +86,10 @@ import com.l0gic0l.materialradar.radar.Scales
 import com.l0gic0l.materialradar.ui.effects.PageBackdrop
 import com.l0gic0l.materialradar.ui.effects.rememberParticleState
 import com.l0gic0l.materialradar.ui.expressive.Badge
+import com.l0gic0l.materialradar.ui.expressive.Fitting
 import com.l0gic0l.materialradar.ui.expressive.RollingText
 import com.l0gic0l.materialradar.ui.expressive.ShapeBadge
+import com.l0gic0l.materialradar.ui.expressive.fitted
 import com.l0gic0l.materialradar.ui.motion.decorativeMotion
 import com.l0gic0l.materialradar.ui.motion.rememberSeconds
 import com.l0gic0l.materialradar.ui.motion.reveal
@@ -196,7 +198,7 @@ private fun PresetCard(preset: LookPreset, look: UiPrefs, scheme: ColorScheme, c
         Box(Modifier.fillMaxWidth().height(16.dp).background(scheme.primaryContainer, RoundedCornerShape(8.dp * corners)))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (chosen) Icon(Icons.Rounded.Check, contentDescription = null, tint = scheme.primary, modifier = Modifier.padding(end = 4.dp).size(16.dp))
-            Text(preset.label, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, maxLines = 1)
+            Fitting(preset.label, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface)
         }
     }
 }
@@ -358,8 +360,8 @@ internal fun UnitsPreview() {
         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             for (row in samples.chunked(3)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 for ((name, value) in row) Column(Modifier.weight(1f).clip(corner(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 12.dp, vertical = 10.dp)) {
-                    Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                    RollingText(value, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                    Fitting(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    BoxWithConstraints { RollingText(value, style = fitted(MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), constraints.maxWidth, value)) }
                 }
             }
         }

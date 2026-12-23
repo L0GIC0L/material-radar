@@ -41,6 +41,7 @@ import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.l0gic0l.materialradar.Fixtures
+import com.l0gic0l.materialradar.data.LookAhead
 import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.RadarPrefs
 import com.l0gic0l.materialradar.data.UiPrefs
@@ -112,6 +113,18 @@ abstract class InShell {
     protected fun shot(name: String) {
         assertEquals("cut short in $name", emptyList<String>(), compose.cutShort())
         compose.onRoot().captureRoboImage("src/test/screenshots/app_$name.png")
+    }
+
+    /** Goes through the longest loop picture by picture. The digits do not roll here, or the test could not look at them. */
+    protected fun everyMomentIsReadable(name: String) {
+        start(still.copy(reduceMotion = true, radar = RadarPrefs(autoPlay = false, ahead = LookAhead.LONG)))
+        go("Radar")
+        radarReady()
+        val slots = app.radar.engine.state.value.slots
+        assertTrue("the longest words come last", slots.last().time - time.epochSecond > 16 * 3600)
+        val cut = slots.indices.flatMap { app.radar.engine.seek(it); compose.waitForIdle(); compose.cutShort() }.distinct()
+        assertEquals("cut short", emptyList<String>(), cut)
+        shot("far_ahead_$name")
     }
 
     protected fun tab(name: String) = compose.onNode(hasText(name) and isSelectable())
@@ -219,6 +232,18 @@ class ShellTest : InShell() {
 
 /** The same on the inner screen of a foldable, and while it is folded. */
 class UnfoldedTest : InShell() {
+    @Config(qualifiers = "w841dp-h701dp-xhdpi")
+    @Test fun halfAPhoneIsEnoughForEveryMoment() {
+        fold = Fold(book = true, hinge = Rect(836f, 0f, 846f, 1402f))
+        everyMomentIsReadable("book")
+    }
+
+    @Config(qualifiers = "w344dp-h882dp-xhdpi")
+    @Test fun aCoverScreenIsEnoughForEveryMoment() = everyMomentIsReadable("cover")
+
+    @Config(qualifiers = "w360dp-h780dp-xhdpi", fontScale = 1.5f)
+    @Test fun largeLettersFitForEveryMoment() = everyMomentIsReadable("large_letters")
+
     @Config(qualifiers = "w900dp-h900dp-xhdpi")
     @Test fun foldingKeepsEverything() {
         size = DpSize(400.dp, 840.dp)

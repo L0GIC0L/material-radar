@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.Opacity
@@ -40,16 +44,24 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.l0gic0l.materialradar.core.compassWord
 import com.l0gic0l.materialradar.data.Forecast
 import com.l0gic0l.materialradar.data.Now
+import com.l0gic0l.materialradar.ui.expressive.Fitting
 import com.l0gic0l.materialradar.ui.expressive.blockShape
 import com.l0gic0l.materialradar.ui.motion.decorativeMotion
 import com.l0gic0l.materialradar.ui.theme.LocalDark
@@ -79,7 +91,9 @@ internal fun DetailTiles(f: Forecast, now: Instant, columns: Int, modifier: Modi
 
 @Composable
 private fun Tile(title: String, icon: ImageVector, turn: Float, shape: Shape, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.height(158.dp).semantics(mergeDescendants = true) {}, shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
+    // Larger letters need a taller tile.
+    val tall = with(LocalDensity.current) { maxOf(158.dp, 14.sp.toDp() * (158f / 14)) }
+    Surface(modifier.height(tall).semantics(mergeDescendants = true) {}, shape = shape, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon, null, Modifier.size(18.dp), tint = tint(turn).strong)
@@ -92,14 +106,16 @@ private fun Tile(title: String, icon: ImageVector, turn: Float, shape: Shape, mo
 
 @Composable
 private fun Value(text: String, unit: String? = null) {
-    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Bottom) {
-        Text(text, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, maxLines = 1)
-        if (unit != null) Text(unit, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 5.dp), maxLines = 1)
-    }
+    val small = SpanStyle(MaterialTheme.colorScheme.onSurfaceVariant, 0.5.em, MaterialTheme.typography.titleSmall.fontWeight)
+    Fitting(buildAnnotatedString { append(text); if (unit != null) withStyle(small) { append(" $unit") } }, Modifier.padding(top = 8.dp), MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold))
 }
 
 @Composable
-private fun Note(text: String, lines: Int = 2) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis)
+private fun Note(text: String, lines: Int = 2) =
+    Text(text, autoSize = TextAutoSize.StepBased(9.sp, 14.sp, 0.25.sp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = lines, overflow = TextOverflow.Ellipsis)
+
+/** The drawing beside the words of a tile: up to [size] wide, but never more than half of the tile. */
+private fun RowScope.half(size: Dp) = Modifier.weight(1f, fill = false).widthIn(max = size).aspectRatio(1f)
 
 /** From nothing to where it belongs when it is first seen, then along with the value. */
 @Composable
@@ -119,13 +135,13 @@ private fun WindTile(n: Now, shape: Shape, modifier: Modifier) {
     val texts = rememberTextMeasurer()
     val letters = MaterialTheme.typography.labelSmall
     Tile("Wind", Icons.Rounded.Air, 0f, shape, modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Value("${units.speed.of(n.wind).roundToInt()}", units.speed.label)
                 Note("From the ${compassWord(n.windFrom.toDouble())}")
                 n.gust?.let { Note("Gusts ${units.speed.of(it).roundToInt()}", 1) }
             }
-            Canvas(Modifier.size(78.dp)) {
+            Canvas(half(78.dp)) {
                 val r = size.minDimension / 2
                 for (k in 0 until 36) {
                     val a = k * 10 * PI / 180
@@ -212,13 +228,13 @@ private fun PressureTile(f: Forecast, n: Now, now: Instant, shape: Shape, modifi
     val trend = remember(f, now.epochSecond / 1800) { Trend.of(f, now) }
     val at = swinging(((n.pressure - 970) / 80).toFloat().coerceIn(0f, 1f), 0.5f)
     Tile("Pressure", Icons.Rounded.Speed, 70f, shape, modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Value(units.pressureNumber(n.pressure))
                 Text(units.pressure.label, style = MaterialTheme.typography.titleSmall, color = scheme.onSurfaceVariant)
                 trend?.let { Note(it.label, 1) }
             }
-            Canvas(Modifier.size(72.dp).padding(4.dp)) {
+            Canvas(half(72.dp).padding(4.dp)) {
                 val stroke = 7.dp.toPx()
                 val box = Size(size.width - stroke, size.height - stroke)
                 val o = Offset(stroke / 2, stroke / 2)

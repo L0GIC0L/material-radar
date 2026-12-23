@@ -54,6 +54,7 @@ import com.l0gic0l.materialradar.data.ForecastModel
 import com.l0gic0l.materialradar.data.ModelRun
 import com.l0gic0l.materialradar.data.ModelRuns
 import com.l0gic0l.materialradar.ui.expressive.ConnectedChoice
+import com.l0gic0l.materialradar.ui.expressive.Fitting
 import com.l0gic0l.materialradar.ui.motion.decorativeMotion
 import com.l0gic0l.materialradar.ui.motion.rememberTick
 import com.l0gic0l.materialradar.ui.theme.LocalDark
@@ -215,9 +216,9 @@ private fun Values(all: ModelRuns, what: What, picked: Int, title: String) {
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.size(12.dp)) { mark(run.model, center, 4.5.dp.toPx(), run.model.color(dark)) }
-                    Text(run.model.label, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(start = 4.dp))
+                    Fitting(run.model.label, Modifier.padding(start = 4.dp), MaterialTheme.typography.labelMedium, scheme.onSurfaceVariant)
                 }
-                Text(v?.let { if (what == What.RAIN) units.rain(it) else units.temp(it) } ?: "–", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+                Fitting(v?.let { if (what == What.RAIN) units.rain(it) else units.temp(it) } ?: "–", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
             }
         }
     }
