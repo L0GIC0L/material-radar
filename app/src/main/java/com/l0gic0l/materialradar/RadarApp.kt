@@ -29,13 +29,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What there is one of: the weather and the network, for the screens, the widgets and the background updates alike. */
-class RadarApp : Application() {
+open class RadarApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val web: Web by lazy { Http(cacheDir) }
     private val store by lazy { Store(filesDir) }
     val weather by lazy { Weather(web, store, scope) }
     val locator: Locator by lazy { PhoneLocator(this) }
-    internal val radars by lazy { RadarPictures(File(cacheDir, "widgets"), web, { style, view, scale -> withContext(Dispatchers.Main) { LibreMap(this@RadarApp).still(style, view, scale) } }) }
+    internal open val radars by lazy { RadarPictures(File(cacheDir, "widgets"), web, { style, view, scale -> withContext(Dispatchers.Main) { LibreMap(this@RadarApp).still(style, view, scale) } }) }
     val background by lazy { Background(this, weather, locator, store) }
 
     @OptIn(FlowPreview::class)

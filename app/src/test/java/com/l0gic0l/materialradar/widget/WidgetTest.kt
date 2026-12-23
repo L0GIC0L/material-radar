@@ -4,13 +4,10 @@ package com.l0gic0l.materialradar.widget
 
 import android.app.Activity
 import android.app.Application
-import android.appwidget.AppWidgetManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.os.Bundle
 import android.os.Looper
-import android.util.SizeF
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -182,16 +179,25 @@ class WidgetTest {
     }
 
     /** Android turns down a widget whose pictures take too much memory, and shows nothing at all. */
-    @Test fun allSizesTogetherStayWithinTheLimit() = runTest {
+    @Test fun thePicturesOfTheRadarStayWithinTheLimit() = runTest {
         val limit = 12_000_000L
         val (sharp, coarse) = scales(700, 450, 7, 2.75f, limit)
         val s = strip(700, 450, scale = sharp)
         val frames = s.frames.map { Shot(it.time, Bitmap.createScaledBitmap(it.picture, (700 * coarse).toInt(), (450 * coarse).toInt(), true)) }
-        val options = Bundle().apply { putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(360f, 450f), SizeF(700f, 200f), SizeF(700f, 450f))) }
-        val views = GlanceRemoteViews().compose(context, DpSize.Unspecified, appWidgetOptions = options) { RadarWidgetContent(facts(), Strip(s.map, frames, "NOAA", true)) }.remoteViews
-        val used = RemoteViews::class.java.getMethod("estimateMemoryUsage").invoke(views) as Int
+        val used = memory(DpSize(700.dp, 450.dp)) { RadarWidgetContent(facts(), Strip(s.map, frames, "NOAA", true)) }
         assertTrue("$used", used in 1_000_000..limit.toInt())
     }
+
+    /** Upright and lying, outside and inside, at a height that leaves the most room for the sky. */
+    @Test fun aHugeForecastFitsOnBothScreensOfAFoldable() = runTest {
+        RuntimeEnvironment.setQualifiers("w840dp-h701dp-420dpi")
+        val used = listOf(DpSize(380.dp, 300.dp), DpSize(780.dp, 300.dp), DpSize(800.dp, 300.dp), DpSize(660.dp, 300.dp)).map { memory(it) { WeatherWidgetContent(facts()) } }
+        assertTrue("$used", used.sum() in 1_000_000..Widgets.limit(context).toInt())
+    }
+
+    /** What the pictures of a widget take when it is drawn for one size. */
+    private suspend fun memory(size: DpSize, content: @Composable () -> Unit) =
+        RemoteViews::class.java.getMethod("estimateMemoryUsage").invoke(GlanceRemoteViews().compose(context, size, content = content).remoteViews) as Int
 
     @Test fun widgetsComeGoAndMoveToANewPhone() {
         val mine = WidgetSetup(place = "a", plain = true)

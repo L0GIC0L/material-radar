@@ -64,6 +64,7 @@ import com.l0gic0l.materialradar.ui.weather.SkyState
 import com.l0gic0l.materialradar.ui.weather.skyPicture
 import java.time.Instant
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** What the widget is about, gathered before it is drawn. */
 internal data class Facts(val place: Place?, val report: Report?, val prefs: UiPrefs, val units: Units, val setup: WidgetSetup, val now: Instant)
@@ -147,7 +148,11 @@ private fun Tile(facts: Facts, place: Place, f: Forecast, inks: Inks, size: DpSi
     val plain = facts.setup.plain
     val ink = if (plain) inks.of { onPrimaryContainer } else WHITE
     val night = context.night
-    val sky = if (plain) null else remember(now, size, round, night, facts.prefs) { skyPicture(SkyState.of(now, place.at, f.zoneId, facts.now), if (night) inks.dark else inks.light, night, size, Density(density), round).asAndroidBitmap() }
+    val sky = if (plain) null else remember(now, size, round, night, facts.prefs) {
+        // A widget is drawn for up to four sizes at once, which share what Android allows. A fifth is left for the rest.
+        val fine = sqrt(Widgets.limit(context) / 5 / (4 * size.width.value * size.height.value))
+        skyPicture(SkyState.of(now, place.at, f.zoneId, facts.now), if (night) inks.dark else inks.light, night, size, Density(minOf(density, fine)), round).asAndroidBitmap()
+    }
     val label = Condition.of(now.code).label(now.day)
     val span = today?.let { "${units.temp(maxOf(it.high, now.temp))} / ${units.temp(minOf(it.low, now.temp))}" }
 

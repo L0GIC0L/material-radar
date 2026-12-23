@@ -77,8 +77,7 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
-    // For now: another build of the map engine can be put in its place, to compare them.
-    implementation(providers.gradleProperty("mapLibrary").orNull?.takeIf { it.isNotEmpty() } ?: libs.maplibre)
+    implementation(libs.maplibre)
     implementation(libs.okhttp)
     debugImplementation(libs.androidx.compose.ui.tooling)
 

@@ -9,7 +9,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -58,21 +57,23 @@ import com.l0gic0l.materialradar.work.Schedule
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 /** The radar around a place, playing its last hour. */
 class RadarWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
+    override suspend fun provideGlance(context: Context, id: GlanceId) = coroutineScope {
         val app = RadarApp.of(context)
         val number = GlanceAppWidgetManager(context).getAppWidgetId(id)
-        val known = app.radars.made.value
-        val first = app.radars.read(number)
+        // Read here, once for all the sizes in which the content is drawn: Android counts what they share only once.
+        val strips = app.radars.made.map { app.radars.read(number) }.stateIn(this)
         provideContent {
             val state by app.weather.state.collectAsState()
             val reports by app.weather.reports.collectAsState()
-            val made by app.radars.made.collectAsState()
-            val strip by produceState(first, made) { if (made != known) value = app.radars.read(number) }
+            val strip by strips.collectAsState()
             val setup = state.widgets[number] ?: WidgetSetup()
             val place = state.placeOf(setup)
             val now = remember(state, reports, strip) { Instant.now() }

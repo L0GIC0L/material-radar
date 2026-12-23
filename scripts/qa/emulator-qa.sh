@@ -31,8 +31,12 @@ find_node() { python3 "$HERE/ui.py" find "$OUT/ui.xml" "$@"; }
 picture() {
   alive
   local ids part=""
-  ids=$(adb shell dumpsys SurfaceFlinger --display-id | grep -oE "^Display [0-9]+" | grep -oE "[0-9]+")
-  for id in $ids; do adb exec-out screencap -p -d "$id" >"$OUT/$1$part.png" 2>/dev/null; part="-cover"; done
+  ids=$(adb shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -oE "^Display [0-9]+" | grep -oE "[0-9]+")
+  if [ "$(echo "$ids" | wc -w)" -lt 2 ]; then
+    adb exec-out screencap -p >"$OUT/$1.png"
+  else
+    for id in $ids; do adb exec-out screencap -p -d "$id" >"$OUT/$1$part.png" 2>/dev/null; part="-cover"; done
+  fi
   log "picture $1.png"
 }
 
@@ -292,6 +296,7 @@ adb logcat -b crash -d >"$OUT/crash.txt"
 if app_log; then log "app still running (pid $PID)"; else fail "app is not running at the end"; fi
 if grep -q "$PKG" "$OUT/crash.txt"; then fail "crash in the crash buffer"; fi
 if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then fail "the app stopped responding"; fi
+if grep -q "Error in Glance App Widget" "$OUT/logcat.txt"; then fail "a widget could not be shown"; fi
 adb shell dumpsys gfxinfo "$PKG" | head -n 40 >"$OUT/gfxinfo.txt"
 log "$FAILS failure(s)"
 [ "$FAILS" -eq 0 ]

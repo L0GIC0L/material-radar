@@ -30,13 +30,6 @@ jobs:
       - name: Build release APK
         run: ./gradlew assembleRelease -PdebugSigned
 
-      # They keep gigabytes for the next build, which the emulator needs: without them it is killed halfway.
-      - name: Stop what built it
-        run: |
-          ./gradlew --stop
-          pkill -f KotlinCompileDaemon || true
-          free -m
-
       # Hardware acceleration for the emulator.
       - name: Enable KVM
         run: |
@@ -44,6 +37,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Its other software graphics, swiftshader_indirect, draw no names on the map and crash after a minute or two.
       - name: Drive the app with adb
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -53,14 +47,12 @@ jobs:
           profile: ${{ matrix.phone }}
           cores: 4
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swangle -noaudio -no-boot-anim -camera-back none
           script: bash scripts/qa/emulator-qa.sh app/build/outputs/apk/release/app-release.apk qa-output ${{ matrix.phone }}
 
       - name: Why the emulator died, if it did
         if: failure()
-        run: |
-          free -m
-          sudo dmesg | grep -iE "out of memory|killed process|segfault|trap" | tail || true
+        run: sudo dmesg | grep -iE "out of memory|killed process|segfault|trap" | tail || true
 
       - uses: actions/upload-artifact@v6
         if: always()
