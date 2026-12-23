@@ -28,7 +28,11 @@ import kotlinx.serialization.Serializable
 
 /** Why the last update did not work. */
 enum class Problem(val label: String) {
-    OFFLINE("No connection"), BUSY("The weather service is busy, please try again in a minute"), FAILED("The weather service did not answer as expected"),
+    OFFLINE("No connection"), BUSY("The service is busy, please try again in a minute"), FAILED("The service did not answer as expected");
+
+    companion object {
+        fun of(e: Exception): Problem = when { e is WebError && (e.code == 429 || e.code == 503) -> BUSY; e is WebError -> FAILED; e is IOException -> OFFLINE; else -> FAILED }
+    }
 }
 
 data class Status(val loading: Boolean = false, val problem: Problem? = null)
@@ -176,7 +180,7 @@ class Weather(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        on(when { e is WebError && (e.code == 429 || e.code == 503) -> Problem.BUSY; e is WebError -> Problem.FAILED; e is IOException -> Problem.OFFLINE; else -> Problem.FAILED })
+        on(Problem.of(e))
         null
     }
 

@@ -13,11 +13,9 @@ object Loop {
     fun build(measured: List<Moment>, forecast: List<Moment>, prefs: RadarPrefs): List<Slot> {
         val newest = measured.lastOrNull() ?: return emptyList()
         val step = prefs.step.minutes * 60L
-        // Counted back from the newest picture, which is always part of it.
-        val past = (0..prefs.length.minutes * 60L / step).mapNotNull { i ->
-            val wanted = newest.time - i * step
-            measured.minBy { abs(it.time - wanted) }.takeIf { abs(it.time - wanted) <= step * 3 / 4 }
-        }.distinct().reversed()
+        // At round times, so that a new picture replaces one instead of moving them all; and the newest, whenever it is.
+        val past = (0..prefs.length.minutes * 60L / step).map { newest.time / step * step - it * step }.filter { newest.time - it in step / 2..prefs.length.minutes * 60L + step / 2 }
+            .mapNotNull { wanted -> measured.minBy { abs(it.time - wanted) }.takeIf { abs(it.time - wanted) <= step * 3 / 4 } }.plus(newest).distinct().sortedBy { it.time }
         return past.map { Slot(it, false) } + ahead(newest.time, forecast, prefs.ahead.hours)
     }
 
