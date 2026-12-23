@@ -15,6 +15,8 @@ FAILS=0
 
 log() { echo "[qa] $*" | tee -a "$OUT/steps.txt"; }
 fail() { log "FAIL: $*"; FAILS=$((FAILS + 1)); }
+# Nothing after this could succeed, and every step would wait its full time for it.
+alive() { adb get-state >/dev/null 2>&1 || { log "FAIL: the emulator is gone"; exit 1; }; }
 # A failed dump (common while something moves) still exits 0 and leaves the last file behind, so both
 # copies are removed first and success is read from what uiautomator prints.
 dump() {
@@ -25,7 +27,7 @@ dump() {
 find_node() { python3 "$HERE/ui.py" find "$OUT/ui.xml" "$@"; }
 
 # Only the picture: for what never stands still long enough to be read.
-picture() { adb exec-out screencap -p >"$OUT/$1.png" 2>/dev/null; log "picture $1.png"; }
+picture() { alive; adb exec-out screencap -p >"$OUT/$1.png" 2>/dev/null; log "picture $1.png"; }
 
 shot() {
   sleep 1
@@ -37,6 +39,7 @@ shot() {
 # Taps the node whose text or description is $1 (pass --contains to match part of it).
 tap() {
   for _ in $(seq 1 15); do
+    alive
     dump
     if xy=$(find_node "$@"); then
       adb shell input tap $xy
@@ -54,6 +57,7 @@ tap() {
 # Waits until $1 is on screen.
 expect() {
   for _ in $(seq 1 25); do
+    alive
     dump
     if find_node "$@" >/dev/null; then
       log "ok: '$1' is shown"
