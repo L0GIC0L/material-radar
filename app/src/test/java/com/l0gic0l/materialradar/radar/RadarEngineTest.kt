@@ -269,6 +269,24 @@ class RadarEngineTest {
         assertEquals(0, engine.state.value.index)
     }
 
+    @Test fun playingByItselfCanBeSwitchedWhileItRuns() = runTest {
+        val tones = Tones(0, 0, 0, dark = true)
+        val engine = engine(RadarPrefs(autoPlay = true, ahead = LookAhead.OFF))
+        wait(6)
+        assertTrue(engine.state.value.playing)
+        engine.configure(RadarPrefs(autoPlay = false, ahead = LookAhead.OFF), tones)
+        assertFalse("switched off, it stops", engine.state.value.playing)
+        engine.active(false)
+        engine.active(true)
+        wait(10)
+        assertFalse("and does not start the next time", engine.state.value.playing)
+        engine.configure(RadarPrefs(autoPlay = true, ahead = LookAhead.OFF), tones)
+        assertTrue("switched on, it plays", engine.state.value.playing)
+        engine.pause()
+        engine.configure(RadarPrefs(autoPlay = true, ahead = LookAhead.OFF, colors = RadarColors.OCEAN), tones)
+        assertFalse("other settings leave it alone", engine.state.value.playing)
+    }
+
     @Test fun outOfSightItRests() = runTest {
         val engine = engine(RadarPrefs(autoPlay = true, ahead = LookAhead.OFF))
         wait(6)

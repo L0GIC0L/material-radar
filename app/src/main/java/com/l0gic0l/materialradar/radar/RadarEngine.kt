@@ -166,7 +166,7 @@ class RadarEngine(
         this.prefs = prefs
         this.tones = tones
         if (repaint) luts.clear()
-        if (plan == null) startsPlaying = prefs.autoPlay
+        if (plan == null) startsPlaying = prefs.autoPlay else if (prefs.autoPlay != old.autoPlay) if (prefs.autoPlay) play() else pause()
         fun part(p: RadarPrefs) = listOf(p.product, p.length, p.step, p.ahead, p.satellite, Overlay.LIGHTNING in p.overlays)
         if (part(old) != part(prefs)) restart(0) else paints.trySend(Unit)
     }
