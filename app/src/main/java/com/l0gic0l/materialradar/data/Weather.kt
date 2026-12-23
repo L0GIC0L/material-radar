@@ -150,6 +150,13 @@ class Weather(
     /** A forecast for anywhere, without keeping it. */
     suspend fun lookUp(at: LatLon): Forecast = OpenMeteo.parseForecast(web.text(OpenMeteo.forecastUrl(at, _state.value.prefs.model), maxAge = FORECAST_AGE), clock())
 
+    /** The place a point belongs to, as far as anyone can tell: by the nearest city in the US, else by its coordinates. */
+    suspend fun nameOf(at: LatLon): Place {
+        val known = if (Nws.covers(at)) attempt { Nws.parsePointName(web.text(Nws.pointUrl(at), maxAge = 7 * 86400)) } else null
+        val id = at.coarse().let { "${it.lat},${it.lon}" }
+        return known?.let { (city, state) -> Place(id, city, state, at) } ?: Place(id, at.label(), "", at)
+    }
+
     suspend fun models(place: Place): ModelRuns = OpenMeteo.parseModels(web.text(OpenMeteo.modelsUrl(place.at), maxAge = AIR_AGE))
 
     suspend fun search(name: String): List<Place> = if (name.isBlank()) emptyList() else OpenMeteo.parsePlaces(web.text(OpenMeteo.searchUrl(name, Locale.getDefault().language), maxAge = 86400))

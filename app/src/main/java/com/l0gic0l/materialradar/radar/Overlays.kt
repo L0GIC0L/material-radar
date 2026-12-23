@@ -277,7 +277,7 @@ object Overlays {
         fun finish() {
             if (kind == "HIGHS" || kind == "LOWS") for ((pressure, code) in numbers.chunked(2).filter { it.size == 2 }) {
                 val high = kind == "HIGHS"
-                marks += Mark(Shape.POINT, listOf(listOf(place(code))), if (high) 0xFF448AFF.toInt() else 0xFFFF5252.toInt(), if (high) "High pressure" else "Low pressure", words.units.pressure(pressure.toDouble()) + at, label = "${kind[0]}\n$pressure", size = 17f, rank = 100)
+                marks += Mark(Shape.POINT, listOf(listOf(place(code))), if (high) 0xFF448AFF.toInt() else 0xFFFF5252.toInt(), if (high) "High pressure" else "Low pressure", words.units.pressure(pressure.toDouble()) + at, label = "${kind[0]}\n$pressure", icon = Sign.WORDS, size = 17f, rank = 100)
             }
             FRONTS[kind]?.let { f ->
                 val corners = numbers.map(::place).distinct()

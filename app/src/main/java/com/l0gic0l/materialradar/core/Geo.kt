@@ -43,6 +43,9 @@ data class LatLon(val lat: Double, val lon: Double) {
         return LatLon(Math.toDegrees(b), (Math.toDegrees(l) + 540) % 360 - 180)
     }
 
+    /** As 40.44° N, 80.00° W. */
+    fun label(): String = "%.2f° %s, %.2f° %s".format(java.util.Locale.US, kotlin.math.abs(lat), if (lat < 0) "S" else "N", kotlin.math.abs(lon), if (lon < 0) "W" else "E")
+
     /** To about a kilometer, which is all a weather service needs to know. */
     fun coarse() = LatLon((lat * 100).roundToInt() / 100.0, (lon * 100).roundToInt() / 100.0)
 }

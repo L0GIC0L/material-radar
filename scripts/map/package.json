@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Draws the app's map styles in a browser, and checks them against the style specification",
+  "dependencies": {
+    "@maplibre/maplibre-gl-style-spec": "^27.7.0",
+    "maplibre-gl": "^6.23.1",
+    "playwright": "*"
+  }
+}

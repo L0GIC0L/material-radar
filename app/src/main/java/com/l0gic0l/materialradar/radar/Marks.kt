@@ -15,8 +15,8 @@ import kotlinx.serialization.json.putJsonObject
 
 enum class Shape { POINT, LINE, AREA }
 
-/** The small pictures on the map. */
-enum class Sign { TORNADO, ROTATION, HAIL, STORM, WIND, SNOW, ICE, RAIN, FLOOD, LIGHTNING, FIRE, OTHER, HURRICANE, TROPICAL, RADAR, PILL, COLD, WARM, OCCLUDED, STATIONARY }
+/** The small pictures on the map; [PILL] is a plate for the label, [WORDS] is the label alone. */
+enum class Sign { TORNADO, ROTATION, HAIL, STORM, WIND, SNOW, ICE, RAIN, FLOOD, LIGHTNING, FIRE, OTHER, HURRICANE, TROPICAL, RADAR, PILL, WORDS, COLD, WARM, OCCLUDED, STATIONARY }
 
 /** Something drawn over the map, with what is said about it when it is tapped. */
 data class Mark(
