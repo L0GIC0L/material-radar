@@ -101,12 +101,13 @@ internal fun TapContent(
             if (strip.any { it != 0 }) Strip(strip, state, Modifier.padding(top = 12.dp))
         }
     }
-    val cards = tapped.marks.size + (tapped.alerts?.count { a -> tapped.marks.none { it.title == a.event } } ?: 0)
+    // The county-wide ones are not drawn as shapes, so they come from the weather service itself.
+    val others = tapped.alerts.orEmpty().filter { a -> tapped.marks.none { it.isAbout(a) } }
+    val cards = tapped.marks.size + others.size
     if (cards > 0) Column(Modifier.padding(top = 10.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         var i = 0
         for (m in tapped.marks) MarkCard(m, stackShape(i++, cards), read)
-        // The county-wide ones are not drawn as shapes, so they come from the weather service itself.
-        for (a in tapped.alerts.orEmpty().filter { a -> tapped.marks.none { it.title == a.event } }) AlertCard(a, now, tapped.forecast?.zoneId ?: ZoneId.systemDefault(), stackShape(i++, cards))
+        for (a in others) AlertCard(a, now, tapped.forecast?.zoneId ?: ZoneId.systemDefault(), stackShape(i++, cards))
     }
     Ahead(tapped.forecast, tapped.loading, now, Modifier.padding(top = 10.dp))
     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

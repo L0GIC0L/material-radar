@@ -18,10 +18,15 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LoopLength
+import com.l0gic0l.materialradar.data.Nws
 import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.RadarPrefs
 import com.l0gic0l.materialradar.data.UiPrefs
+import com.l0gic0l.materialradar.radar.LoopState
+import com.l0gic0l.materialradar.radar.Mark
 import com.l0gic0l.materialradar.radar.Mode
+import com.l0gic0l.materialradar.radar.Shape
+import com.l0gic0l.materialradar.radar.Tapped
 import com.l0gic0l.materialradar.ui.AppModel
 import com.l0gic0l.materialradar.ui.Stage
 import com.l0gic0l.materialradar.ui.adaptive.Fold
@@ -137,6 +142,20 @@ class RadarPaneTest {
         assertEquals("it is one of them already", 4, app.weather.state.value.places.size)
         compose.onNodeWithContentDescription("Close").performClick()
         assertNull(app.radar.tapped)
+    }
+
+    /** The map has the watch with its number and the weather service sends it without. That is one and the same. */
+    @Test fun theSameWatchIsToldOnce() {
+        val alerts = Nws.parseAlerts(Fixtures.bytes("weather/alerts.json").decodeToString())
+        val watch = alerts.first { it.event == "Tornado Warning" }.copy(event = "Tornado Watch", headline = "")
+        val mark = Mark(Shape.AREA, emptyList(), 0, "Tornado Watch 731", "Until 10:00 PM")
+        compose.setContent {
+            Stage(UiPrefs(dynamicColor = false)) {
+                Column { TapContent(Tapped(home.at, listOf(mark), null, alerts = listOf(watch)), null, true, emptyList(), LoopState(), Fixtures.recorded, false, { null }, {}, {}, {}) }
+            }
+        }
+        compose.onAllNodesWithText("Tornado Watch", substring = true).assertCountEquals(1)
+        compose.onNodeWithText("Tornado Watch 731").assertExists()
     }
 
     @Test fun stationsAndThePast() {
