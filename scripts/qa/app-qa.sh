@@ -44,8 +44,7 @@ search_for() {
 add_place() {
   open_at search
   search_for "$1" "$2"
-  tap "$2"; sleep 5; ask_again
-  expect "Feels like" --contains
+  tap "$2"; sleep 3; weather "Feels like"
 }
 
 begin
@@ -55,8 +54,7 @@ adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
 expect "Where should the weather be?" && shot 01-welcome
 tap "Search for a place"
 search_for "Baton" "Baton Rouge" && shot 02-search
-tap "Baton Rouge"; sleep 5; ask_again
-expect "Feels like" --contains
+tap "Baton Rouge"; sleep 3; weather "Feels like"
 sleep 4
 shot 03-weather
 scroll_to "Two weeks" && shot 04-two-weeks

@@ -86,16 +86,29 @@ expect() {
   return 1
 }
 
-# The machines that run this share their address with many others, and at times the weather service has had enough of
-# all of them. Then it is asked again, for up to three minutes.
-ask_again() {
-  for _ in 1 2 3 4 5 6; do
-    for _ in 1 2 3 4; do dump && break; sleep 1; done
-    find_node "Try again" >/dev/null || return 0
-    log "the weather service is busy"
-    sleep 25
-    tap "Try again"; sleep 5
+# Waits for the weather, of which $1 is a part. The weather service counts requests by address, and this machine shares
+# its own with many others. When they have asked too much within a minute, the app offers to try again.
+weather() {
+  local busy=0
+  for _ in $(seq 1 60); do
+    alive
+    if dump; then
+      if find_node "$1" --contains >/dev/null; then log "ok: '$1' is shown"; return 0; fi
+      if find_node "Try again" >/dev/null; then
+        busy=$((busy + 1))
+        [ "$busy" -gt 6 ] && break
+        log "the weather service is busy"
+        sleep 25
+        tap "Try again"
+        sleep 3
+      fi
+    fi
+    sleep 1
   done
+  picture "fail-$FAILS"
+  # Nothing after this could succeed.
+  log "FAIL: there is no weather to be had"
+  exit 1
 }
 
 size() {

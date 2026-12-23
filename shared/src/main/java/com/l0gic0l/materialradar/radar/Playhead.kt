@@ -5,7 +5,7 @@ import kotlin.math.ceil
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
 
-/** How the loop plays: from picture to picture in time with what they show, with a rest where one wants to look, and from the last one back to the first. */
+/** How the loop plays: from picture to picture in time with what they show, with a rest at the last one, and from there back to the first. */
 internal class Playhead {
     /** Where it is: the time of a picture, or one between two of them. */
     var time = 0.0
@@ -29,7 +29,8 @@ internal class Playhead {
                 left -= needs
             }
             time = b.time.toDouble()
-            rest(stops).let { if (it > 0) return it }
+            // Nowhere else: where the radar ends and the forecast begins, the storms are in the middle of their way.
+            if (b == stops.last()) return END
         }
         // There is no way from the last picture to the first one that anything could have moved. One fades into the other.
         fade += (left / FADE).toFloat()
@@ -38,7 +39,7 @@ internal class Playhead {
         return 0
     }
 
-    /** Milliseconds to stay at a picture: at the newest one, and at the end. */
+    /** Milliseconds to stay at a picture before it goes on from there: at the newest one, and at the end. */
     fun rest(stops: List<Stop>): Long = when (time) {
         stops.lastOrNull()?.time?.toDouble() -> END
         stops.lastOrNull { !it.ahead }?.time?.toDouble() -> NEWEST
@@ -53,9 +54,12 @@ internal class Playhead {
         private const val IDLE = 200L
         private const val FADE = 300
 
-        /** Milliseconds from [a] to [b]. What was measured goes by as fast with many pictures as with few; a forecast in steps, however long they are. */
+        /**
+         * Milliseconds from [a] to [b]. What was measured goes by as fast with many pictures as with few, and so does the
+         * way from there into the forecast; the forecast itself goes in steps, however long they are.
+         */
         fun leg(a: Stop, b: Stop, stops: List<Stop>, pace: Float): Double {
-            val steps = if (!b.ahead) (b.time - a.time) / 300.0 else (b.time - a.time) / (stops.filter { it.ahead }.zipWithNext { c, d -> d.time - c.time }.minOrNull() ?: 900L).toDouble()
+            val steps = if (!a.ahead) (b.time - a.time) / 300.0 else (b.time - a.time) / (stops.filter { it.ahead }.zipWithNext { c, d -> d.time - c.time }.minOrNull() ?: 900L).toDouble()
             return 1000 / pace * steps.coerceIn(if (b.ahead) 1.0 else 0.0, 3.0)
         }
     }

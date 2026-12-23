@@ -110,19 +110,46 @@ class GlidingTest {
         }
     }
 
-    @Test fun itRestsOnRealPictures() = runTest {
+    /** The end is where one wants to look. On the way there nothing stops. */
+    @Test fun itRestsAtTheEndAlone() = runTest {
         val (engine, film) = engine(RadarPrefs(ahead = LookAhead.SHORT))
         pass(14_000)
         val (newest, last) = engine.state.value.let { it.newest to it.slots.lastIndex }
         assertTrue(last > newest)
         film.shots.clear()
-        val still = mutableMapOf<Float, Int>()
-        repeat(1200) { pass(10); if (engine.at.value.let { it == it.roundToInt().toFloat() }) still.merge(engine.at.value, 10, Int::plus) }
-        assertTrue("a while on the newest: $still", still.getValue(newest.toFloat()) >= 550)
-        assertTrue("and longer at the end: $still", still.getValue(last.toFloat()) >= 1100)
-        // What is on the map then is that picture and nothing else.
+        /** The longest it has stayed at each place, in two rounds. */
+        val stays = mutableMapOf<Float, Int>()
+        var stay = 0
+        repeat(1200) {
+            val before = engine.at.value
+            pass(10)
+            stay = if (engine.at.value == before) stay + 10 else 0
+            stays.merge(before, stay, ::maxOf)
+        }
+        assertTrue("a while at the end: ${stays[last.toFloat()]}", stays.getValue(last.toFloat()) >= 1100)
+        // At the start it stays while the end fades into it.
+        val others = stays.filter { (at, ms) -> at != 0f && at != last.toFloat() && ms > 40 }
+        assertTrue("and nowhere else: $others", others.isEmpty())
         val windows = film.rain.map { it.window }.toSet()
         assertEquals("the forecast is painted for the same part of the map", 1, windows.size)
+    }
+
+    /** The storms do not stop where the radar ends, nor do they hurry: they go on as they went, while they fade into those of the forecast. */
+    @Test fun atTheSamePaceIntoTheForecast() = runTest {
+        val (engine, film) = engine(RadarPrefs(ahead = LookAhead.SHORT))
+        pass(14_000)
+        toTheStart(engine)
+        until("under way") { engine.at.value > 1 }
+        film.shots.clear()
+        val newest = engine.state.value.newest
+        until("the forecast") { engine.at.value >= newest + 1 }
+        val on = film.rain.filter { it.position < newest + 1 }
+        val minutes = engine.state.value.slots.let { (it[newest + 1].time - it[newest].time) / 60.0 }
+        assertEquals("one picture for each minute on the way there", minutes, on.count { it.position > newest }.toDouble(), 1.0)
+        val waits = on.zipWithNext { a, b -> b.at - a.at }
+        assertTrue("without a stop: $waits", waits.all { it in 30..70 })
+        val steps = on.zipWithNext { a, b -> b.storm - a.storm }
+        assertTrue("and evenly: ${steps.map { (it * 10).roundToInt() / 10.0 }}", steps.all { it in 0.2..3.2 })
     }
 
     @Test fun theEndFadesIntoTheBeginning() = runTest {
@@ -147,11 +174,11 @@ class GlidingTest {
             val (engine, _) = engine(RadarPrefs(ahead = ahead))
             pass(20_000)
             val s = engine.state.value
-            until("the newest") { engine.at.value == s.newest.toFloat() }
-            until("the forecast") { engine.at.value > s.newest }
+            until("the radar") { engine.at.value < s.newest }
+            until("the forecast") { engine.at.value >= s.newest + 1 }
             val from = testScheduler.currentTime
             until("the end") { engine.at.value == s.slots.lastIndex.toFloat() }
-            val each = (testScheduler.currentTime - from) / (s.slots.lastIndex - s.newest).toDouble()
+            val each = (testScheduler.currentTime - from) / (s.slots.lastIndex - s.newest - 1).toDouble()
             assertEquals("${ahead.label}, ${s.slots.lastIndex - s.newest} pictures", 1000 / 6.0, each, 10.0)
             engine.active(false)
         }
@@ -164,7 +191,7 @@ class GlidingTest {
         pass(14_000)
         val newest = engine.state.value.newest
         val slots = engine.state.value.slots
-        until("the newest") { engine.at.value == newest.toFloat() }
+        until("the radar") { engine.at.value < newest }
         until("halfway") { engine.at.value > newest + 0.5f }
         val shot = film.rain.last()
         assertTrue("${shot.position}", shot.position in newest + 0.35f..newest + 0.65f)

@@ -57,7 +57,9 @@ forecast, which come along with the same motion. At the end of the loop the last
 ## Time (`Playhead`, `Beat`, `RadarEngine`)
 
 - The loop goes through time evenly, 5 minutes of radar or one step of the forecast in a third, a sixth or a twelfth of
-  a second. It rests 0.6 s at the newest picture and 1.2 s at the end.
+  a second. The way from the newest picture into the forecast counts as radar, so the storms keep their speed there. It
+  rests for 1.2 s at the end and nowhere else: a rest of 0.6 s at the newest picture, which it had at first, stopped
+  every storm in the middle of its way.
 - It beats 30 times a second, always together with a frame of the display: with every second one at 60 Hz, every fourth
   at 120. By a clock of its own, one picture in forty was seen for one frame or three instead of two on a display with
   59.94 Hz, and the eye notices that. The loop's time is that of the frames as well.

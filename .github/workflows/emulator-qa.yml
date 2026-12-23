@@ -23,6 +23,19 @@ jobs:
           - { app: wear, device: wearos_large_round, api: 34, image: android-wear }
           - { app: wear, device: wearos_large_round, api: 36, image: android-wear-signed }
     steps:
+      # It counts requests by address, and this machine shares its own with many others. Once they have used up those of a
+      # day, the drive would find nothing but a busy service. Run again, the job gets another machine.
+      - name: Does the weather service answer this machine?
+        run: |
+          for _ in 1 2 3 4 5; do
+            answer=$(curl -sS --max-time 20 "https://api.open-meteo.com/v1/forecast?latitude=40.44&longitude=-80&current=temperature_2m") || true
+            echo "$answer"
+            case "$answer" in *'"current"'*) exit 0 ;; *Daily*|*Hourly*) break ;; esac
+            sleep 20
+          done
+          echo "::error::The weather service does not answer this machine. Please run this job again."
+          exit 1
+
       - uses: actions/checkout@v6
 
       - uses: actions/setup-java@v5

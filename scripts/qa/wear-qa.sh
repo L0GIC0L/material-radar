@@ -104,7 +104,7 @@ wear() {
 # Leaves the app for the watch face without pressing a key, after which the system would mark whatever can be tapped.
 to_face() { wear SYSUI show-watchface; sleep 3; }
 # On the smallest screens this is the last of the weather that can be seen without scrolling.
-weather_shown() { expect "High " --contains; }
+weather_shown() { weather "High "; }
 # One that was added a moment ago is not always there yet.
 show_tile() { for _ in 1 2 3 4 5; do wear SYSUI show-tile --ei index "$1" && return 0; sleep 3; done; fail "tile $1 cannot be shown"; }
 
@@ -126,8 +126,7 @@ expect "Where are you?" && shot 01-welcome
 (for _ in $(seq 1 60); do adb emu geo fix -91.1874 30.4515; sleep 1; done) >/dev/null 2>&1 &
 tap "Use my location" && sleep 2 && shot 02-permission
 scroll_to "While using" --contains; tap "While using" --contains
-sleep 5; ask_again
-weather_shown && sleep 4
+sleep 3; weather_shown && sleep 4
 shot 03-weather
 for n in 1 2 3 4 5 6 7 8; do scroll_down; shot "04-more-$n"; done
 to_top
@@ -140,7 +139,7 @@ scroll_to "Add a place" && tap "Add a place" && sleep 4 && shot 08-writing
 write "Pittsburgh"
 expect "Pennsylvania" --contains && shot 09-found
 # The page is headed Pittsburgh as well; the state is only on the button.
-tap "Pennsylvania" --contains && sleep 3 && ask_again
+tap "Pennsylvania" --contains && sleep 3
 weather_shown && sleep 3 && shot 10-second-place
 
 # ---- Radar -------------------------------------------------------------------------------------------------
