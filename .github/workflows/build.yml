@@ -18,10 +18,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # What was fetched is kept on branches too: Maven Central turns the shared machines of GitHub away now and then.
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
 
-      # The screen tests run on Android's own classes, which Robolectric fetches while they run. Maven Central turns
-      # the shared machines of GitHub away now and then (429), so what was fetched once is kept.
+      # The screen tests run on Android's own classes, which Robolectric fetches while they run, past Gradle.
       - uses: actions/cache@v5
         with:
           path: ~/.m2/repository/org/robolectric

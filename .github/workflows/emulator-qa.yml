@@ -24,7 +24,10 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # What was fetched is kept on branches too: Maven Central turns the shared machines of GitHub away now and then.
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
 
       # The build people install, which R8 has shrunk: what breaks there never shows in the debug one.
       - name: Build release APK
