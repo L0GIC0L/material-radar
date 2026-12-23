@@ -74,7 +74,10 @@ object Words {
                 val kinds = wet.map { Condition.of(it.code).sky }
                 val what = when { Sky.THUNDER in kinds -> "Thunderstorms"; kinds.count { it == Sky.SNOW } * 2 > kinds.size -> "Snow"; else -> "Rain" }
                 val sure = if (wet.maxOf { it.chance ?: 100 } >= 60) "likely" else "possible"
-                parts += "$what $sure from ${units.hour(f.at(wet.first().time))} to ${units.hour(f.at(wet.last().time + 3600))}."
+                val (start, end) = wet.first().time to wet.last().time + 3600
+                // If half of the hours in between are dry, these are showers and no rain that lasts.
+                val often = if (wet.size * 2 <= (end - start) / 3600) " on and off" else ""
+                parts += "$what $sure$often from ${units.hour(f.at(start))} to ${units.hour(f.at(end))}."
             }
         }
         val gust = hours.maxOfOrNull { it.gust ?: 0.0 } ?: 0.0

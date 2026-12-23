@@ -59,6 +59,14 @@ class WordsTest {
         assertEquals("Mostly sunny with a high of 68°. Gusts up to 45 mph.", Words.day(gale, gale.days[1], us))
     }
 
+    /** Two showers are not a morning of rain. */
+    @Test fun showersWithDryHoursBetweenThemComeOnAndOff() {
+        fun day(vararg wet: Int) = Fixtures.forecast { h, d -> if (d == 0 && h in wet) copy(code = 80, rain = 1.0, chance = 70) else this }.let { Words.day(it, it.days[1], us) }
+        assertEquals("Mostly sunny with a high of 68°. Rain likely on and off from 3 AM to 10 AM.", day(3, 9))
+        assertEquals("one dry hour is only a pause", "Mostly sunny with a high of 68°. Rain likely from 7 AM to 10 AM.", day(7, 9))
+        assertEquals("Mostly sunny with a high of 68°. Rain likely from 9 AM to 10 AM.", day(9))
+    }
+
     @Test fun ages() {
         fun age(minutes: Long) = Words.age(at(12), at(12).plusSeconds(minutes * 60))
         assertEquals(listOf("Updated just now", "Updated 5 min ago", "Updated 1 h ago", "Updated 5 h ago", "Updated 2 days ago"), listOf(0L, 5L, 70L, 310L, 2900L).map(::age))
