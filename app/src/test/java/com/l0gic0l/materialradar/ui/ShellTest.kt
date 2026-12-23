@@ -3,9 +3,11 @@ package com.l0gic0l.materialradar.ui
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Paint
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -16,13 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -36,6 +39,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.applyCanvas
 import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
@@ -75,11 +79,15 @@ abstract class InShell {
 
     /** Every size it was given. A real one shows its last frame stretched to a new size until it has drawn another. */
     protected val sizes = mutableListOf<IntSize>()
+
+    /** How often it was put on the screen. A real one is a view that shows nothing then until it has drawn again. */
+    protected var shown = 0
     private inner class CountedMap(private val inner: MapHost = StandInMap()) : MapHost by inner {
         @Composable
         override fun Map(state: MapState, visible: Boolean, modifier: Modifier) {
             DisposableEffect(state) { maps++; onDispose {} }
             inner.Map(state, visible, modifier.onSizeChanged { sizes += it })
+            AndroidView({ object : View(it) { override fun onAttachedToWindow() { super.onAttachedToWindow(); shown++ } } }, Modifier.size(0.dp))
         }
     }
 
@@ -127,7 +135,7 @@ abstract class InShell {
         shot("far_ahead_$name")
     }
 
-    protected fun tab(name: String) = compose.onNode(hasText(name) and isSelectable())
+    protected fun tab(name: String) = compose.onNode(hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
     protected fun go(name: String) { tab(name).performClick(); compose.waitForIdle() }
     protected fun back() { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
 }
@@ -153,6 +161,7 @@ class ShellTest : InShell() {
         compose.onNodeWithTag("hero", useUnmergedTree = true).assertIsDisplayed()
         go("Radar")
         assertEquals("the map is made once", 1, maps)
+        assertEquals("and stays on the screen", 1, shown)
     }
 
     @Test fun backClosesPanelsThenTheRadarThenPages() {
@@ -281,6 +290,7 @@ class UnfoldedTest : InShell() {
         go("Places")
         shot("pair_places")
         assertEquals(1, maps)
+        assertEquals("the map does not flicker", 1, shown)
     }
 
     /** The pane is a window on the map, which is as large behind it as it will be on its own page. */
@@ -381,6 +391,20 @@ class UnfoldedTest : InShell() {
         assertEquals(eye, app.radar.map.eye)
     }
 
+    /** What lies on the map changes with the page, but the map itself has to stay on the screen. */
+    @Config(qualifiers = "w841dp-h701dp-xhdpi")
+    @Test fun likeABookTheMapDoesNotFlicker() {
+        fold = Fold(book = true, hinge = Rect(836f, 0f, 846f, 1402f))
+        start()
+        radarReady()
+        sizes.clear()
+        for (page in listOf("Radar", "Weather", "Places", "Radar")) {
+            go(page)
+            assertEquals("on the way to $page", 1, shown)
+        }
+        assertEquals("another size", emptyList<IntSize>(), sizes)
+    }
+
     private fun middleOfPane(): Offset {
         val pane = compose.onNodeWithTag("pane").fetchSemanticsNode().boundsInRoot
         return pane.center
@@ -412,6 +436,9 @@ class UnfoldedTest : InShell() {
         radarReady()
         shot("tabletop_radar")
         assertTrue(boundsOf("Storm tracks").top >= 841)
+        go("Weather")
+        go("Radar")
+        assertEquals("the map does not flicker", 1, shown)
         go("Settings")
         compose.onNodeWithText("Look").performScrollTo().performClick()
         compose.waitForIdle()

@@ -150,33 +150,32 @@ fun RadarPane(
     val map = remember(host) { movableContentOf { m: Modifier, on: Boolean -> if (host != null) host.Map(model.map, on, m) else Box(m) } }
     fun controls(seen: Int?) = Controls(app, state, overlays, data.current, panel, ::toggle, ::close, onForecast, onLocate, onCredits, onShare?.let { { it(seen) } })
     val controls = controls(null)
-    val alone: @Composable (Modifier) -> Unit = { m ->
-        Box(m) {
-            map(Modifier.fillMaxSize(), visible)
-            Wind(app, overlays, visible)
-            MapFurniture(controls, bottom = 0.dp, tall = null)
-            Credit(controls, Modifier.align(Alignment.BottomStart).padding(2.dp))
-        }
-    }
-    val whole: @Composable (Modifier) -> Unit = { m ->
+    // Whether the timeline and the tools lie on the map or [beside] it, the map has the same place in here: one that is
+    // moved to another is taken off the screen for a moment, and shows nothing until it has drawn everything again.
+    val pane: @Composable (Modifier, Boolean) -> Unit = { m, beside ->
         BoxWithConstraints(m.testTag("pane")) {
             Box(Modifier.steady(steady).fillMaxSize()) {
                 map(Modifier.fillMaxSize(), visible)
                 Wind(app, overlays, visible)
             }
-            Over(controls(constraints.maxWidth), maxWidth, maxHeight)
-            KeepInView(model, panel, maxWidth.value, maxHeight.value)
+            if (beside) {
+                MapFurniture(controls, bottom = 0.dp, tall = null)
+                Credit(controls, Modifier.align(Alignment.BottomStart).padding(2.dp))
+            } else {
+                Over(controls(constraints.maxWidth), maxWidth, maxHeight)
+                KeepInView(model, panel, maxWidth.value, maxHeight.value)
+            }
         }
     }
     val card = if (framed) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom)).padding(top = 8.dp, end = 12.dp, bottom = 12.dp).clip(corner(28.dp)) else Modifier
     val ground = MaterialTheme.colorScheme.background
     when (LocalRoom.current) {
-        Room.TABLETOP -> HingeSplit(false, currentFold().hinge, modifier.background(ground), first = alone, second = { m -> Desk(controls, m) })
+        Room.TABLETOP -> HingeSplit(false, currentFold().hinge, modifier.background(ground), first = { m -> pane(m, true) }, second = { m -> Desk(controls, m) })
         Room.BOOK -> HingeSplit(true, currentFold().hinge, modifier, first = { m ->
             // The box is there without the desk too, or the map would take its half.
             Box(m) { AnimatedVisibility(desk, enter = fadeIn() + slideInHorizontally { -it / 3 }, exit = fadeOut() + slideOutHorizontally { -it / 3 }) { SideDesk(controls, Modifier.fillMaxSize().background(ground)) } }
-        }, second = { m -> (if (desk) alone else whole)(m.then(card)) })
-        else -> whole(modifier.then(card))
+        }, second = { m -> pane(m.then(card), desk) })
+        else -> pane(modifier.then(card), false)
     }
 }
 
