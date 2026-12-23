@@ -159,7 +159,8 @@ class RadarPaneTest {
 
     @Test fun offline() {
         app = modelOf(folder.root, UiPrefs(theme = ThemeMode.DARK, dynamicColor = false, radar = still), web = com.l0gic0l.materialradar.ui.StormWeb { com.l0gic0l.materialradar.Fixtures.recorded.epochSecond }.also { it.down += "offline"; it.down += "http" })
-        compose.setContent { Stage(app.weather.state.value.prefs) { RadarPane(app, true, Modifier.fillMaxSize()) } }
+        val prefs = app.weather.state.value.prefs
+        compose.setContent { Stage(prefs) { RadarPane(app, true, Modifier.fillMaxSize()) } }
         compose.until { app.radar.engine.state.value.problem != null }
         compose.waitForIdle()
         shot("offline")

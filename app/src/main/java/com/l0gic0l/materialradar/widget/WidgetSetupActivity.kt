@@ -6,7 +6,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.text.format.DateFormat
 import android.view.MotionEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -49,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -71,6 +71,7 @@ import com.l0gic0l.materialradar.ui.motion.AnimationSpeed
 import com.l0gic0l.materialradar.ui.settings.ChoiceRow
 import com.l0gic0l.materialradar.ui.settings.RowFrame
 import com.l0gic0l.materialradar.ui.settings.SwitchRow
+import com.l0gic0l.materialradar.ui.theme.LocalUnits
 import com.l0gic0l.materialradar.ui.theme.RadarTheme
 import com.l0gic0l.materialradar.ui.theme.corner
 import com.l0gic0l.materialradar.work.Schedule
@@ -162,18 +163,20 @@ private fun WidgetPreview(radar: Boolean, state: AppState, setup: WidgetSetup) {
     val context = LocalContext.current
     val app = RadarApp.of(context)
     val scheme = MaterialTheme.colorScheme
+    val units = LocalUnits.current
+    val density = LocalDensity.current.density
     Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(scheme.primaryContainer, scheme.tertiaryContainer)), corner(28.dp)).padding(16.dp).semantics { contentDescription = "Preview" }, Alignment.Center) {
         BoxWithConstraints {
             val size = DpSize(minOf(maxWidth, 380.dp), if (radar) 200.dp else 230.dp)
             val reports by app.weather.reports.collectAsStateWithLifecycle()
             val views by produceState<RemoteViews?>(null, setup, state, reports, size) {
                 val place = state.placeOf(setup)
-                val facts = Facts(place, place?.let { reports[it.id] }, state.prefs, state.prefs.units(context.resources.configuration.locales[0], DateFormat.is24HourFormat(context)), setup, Instant.now())
+                val facts = Facts(place, place?.let { reports[it.id] }, state.prefs, units, setup, Instant.now())
                 suspend fun draw(strip: Strip?) { value = GlanceRemoteViews().compose(context, size) { if (radar) RadarWidgetContent(facts, strip) else WeatherWidgetContent(facts) }.remoteViews }
                 if (!radar) { draw(null); return@produceState }
                 if (value == null) draw(null)
                 sceneOf(context, state, setup, size.width.value.toInt(), size.height.value.toInt())?.let {
-                    app.radars.make(PREVIEW, it, context.resources.displayMetrics.density, Widgets.limit(context))
+                    app.radars.make(PREVIEW, it, density, Widgets.limit(context))
                     draw(app.radars.read(PREVIEW))
                 }
             }

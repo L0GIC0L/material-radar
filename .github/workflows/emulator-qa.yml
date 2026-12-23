@@ -11,7 +11,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        phone: [pixel_6, pixel_fold]
+        include:
+          - { phone: pixel_6, api: 34 }
+          - { phone: pixel_fold, api: 34 }
+          # The oldest Android the app runs on, which has an older Java inside and other widgets.
+          - { phone: pixel_2, api: 26 }
     steps:
       - uses: actions/checkout@v6
 
@@ -36,7 +40,7 @@ jobs:
       - name: Drive the app with adb
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: ${{ matrix.phone }}

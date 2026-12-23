@@ -193,7 +193,7 @@ private class Rows(private val act: SettingsActions) {
     fun time(what: TimeOf, icon: ImageVector, at: Int, units: Units, enabled: Boolean) = row(what.title, "time clock") { ValueRow(what.title, null, icon, clockWords(at, units), enabled) { act.pick(what) } }
 }
 
-internal fun clockWords(minutes: Int, units: Units): String = units.time(java.time.LocalDate.EPOCH.atStartOfDay(java.time.ZoneOffset.UTC).plusMinutes(minutes.toLong()))
+internal fun clockWords(minutes: Int, units: Units): String = units.time(java.time.LocalDate.ofEpochDay(0).atStartOfDay(java.time.ZoneOffset.UTC).plusMinutes(minutes.toLong()))
 
 private val REFRESH = listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 60 to "1 h", 180 to "3 h", 360 to "6 h")
 

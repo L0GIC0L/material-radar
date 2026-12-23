@@ -1,6 +1,7 @@
 package com.l0gic0l.materialradar.work
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.pm.PackageManager
@@ -39,6 +40,7 @@ class Notifier(private val context: Context) {
         },
     )
 
+    @SuppressLint("MissingPermission") // Lint does not see that permitted looks.
     fun show(n: Notice, prefs: UiPrefs, now: Instant) {
         if (!permitted) return
         val warning = n.channel == Channel.EXTREME || n.channel == Channel.WARNING

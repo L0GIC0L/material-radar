@@ -224,7 +224,7 @@ private fun Frame(app: AppModel, prefs: UiPrefs, opening: MutableState<Opening?>
     }) {
         val below = BAR + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val taken = if (wide) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier.consumeWindowInsets(PaddingValues(bottom = below))
-        BoxWithConstraints(Modifier.fillMaxSize().then(taken).notesTouch(motion)) {
+        Box(Modifier.fillMaxSize().then(taken).notesTouch(motion)) {
             CompositionLocalProvider(LocalReachesBottom provides wide) {
                 Halves(radar, grows, motion, onBack = { radar = false }, pages = { m, visible ->
                     Pages(nav, motion, m) { gesture ->

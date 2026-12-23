@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Drives Material Radar on a running emulator with adb, on real weather: finds places, reads the forecast,
 # works the radar, sends a notification, puts both widgets on the home screen, and folds the phone if it folds.
-# Usage: emulator-qa.sh <apk> <output dir> <pixel_6 or pixel_fold>. Exits 1 if any step failed, or the app crashed or hung.
+# Usage: emulator-qa.sh <apk> <output dir> <phone>. A pixel_6 goes through everything, a pixel_fold is folded, and a
+# pixel_2 with an old Android opens every page. Exits 1 if any step failed, or the app crashed or hung.
 set -u
 APK=$1
 OUT=$2
@@ -163,6 +164,24 @@ if [ "$PHONE" = pixel_fold ]; then
   adb shell cmd device_state state reset; sleep 3
   open_at weather
   expect "Baton Rouge" --contains
+elif [ "$PHONE" = pixel_2 ]; then
+  open_at weather
+  tap "Places" && shot 30-places
+  tap "Settings" && shot 31-settings
+  for page in "Look" "Motion" "Weather page" "Radar" "Units" "Updates and alerts" "Backup and reset" "About"; do
+    scroll_to "$page"
+    # The bar at the bottom has a Radar of its own, further down.
+    tap "$page" && expect "Back" && shot "32-${page%% *}"
+    back
+  done
+  tap "Updates and alerts"
+  for kind in "Forecast widget" "Radar widget"; do
+    scroll_to "$kind"
+    tap "$kind" && sleep 2 && picture "33-pin-${kind%% *}"
+    tap "Add automatically" --contains
+  done
+  adb shell input keyevent 3; sleep 25; picture 34-home
+  adb shell input swipe $((W * 9 / 10)) $((H / 2)) $((W / 10)) $((H / 2)) 250; sleep 3; picture 35-home-next
 else
   # From here on the loop stands still, so that the screen can be read.
   adb shell am start -n "$PKG/$CODE.MainActivity" --es screen weather >/dev/null; sleep 1

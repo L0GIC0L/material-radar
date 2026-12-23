@@ -160,7 +160,7 @@ private fun Tile(facts: Facts, place: Place, f: Forecast, inks: Inks, size: DpSi
     if (says) room -= 18 * s
     val spans = !single && span != null && room >= 17 * s
     if (spans) room -= 17 * s
-    val large = if (single) 28f else if (room >= 21 * s) 52f else if (room >= 8 * s) 41f else 34f
+    val large = if (single) 28f else if (room >= 21 * s) 52f else if (room >= 14 * s) 41f else 34f
 
     val ground = if (sky != null) GlanceModifier.background(ImageProvider(sky), ContentScale.FillBounds) else GlanceModifier.background(inks.of { primaryContainer }).cornerRadius(round)
     Box(GlanceModifier.size(size.width, size.height).then(ground).semantics { contentDescription = "${place.name}: ${units.temp(now.temp)}, $label" + (span?.let { ", high and low $it" } ?: "") + (alert?.let { ", ${it.event}" } ?: "") }) {

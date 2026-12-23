@@ -199,10 +199,10 @@ private fun Ahead(f: Forecast?, loading: Boolean, now: Instant, modifier: Modifi
 }
 
 @Composable
-internal fun MapChip(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, strong: Boolean = false, note: String? = null, dot: Color? = null, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
+internal fun MapChip(text: String, icon: ImageVector? = null, strong: Boolean = false, note: String? = null, dot: Color? = null, onClick: () -> Unit, trailing: (@Composable () -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        onClick = onClick, modifier = modifier, shape = corner(22.dp), shadowElevation = 3.dp,
+        onClick = onClick, shape = corner(22.dp), shadowElevation = 3.dp,
         color = if (strong) scheme.primaryContainer else scheme.surfaceContainer.copy(alpha = 0.96f), contentColor = if (strong) scheme.onPrimaryContainer else scheme.onSurface,
     ) {
         Row(Modifier.heightIn(min = 44.dp).padding(start = 14.dp, end = if (trailing == null) 16.dp else 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
