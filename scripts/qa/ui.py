@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Reads a uiautomator dump.
 
-  ui.py find FILE TARGET [--contains]   centre "x y" of the first node whose text or
-                                        content description is TARGET (or contains it)
+  ui.py find FILE TARGET [--contains]   centre "x y" of the first node whose text or content
+                                        description is TARGET (or contains it, in any case)
   ui.py summary FILE                    one line per node with text or a description
 """
 import re
@@ -23,7 +23,7 @@ def find(path, target, contains):
     for n in nodes(path):
         for attr in ("text", "content-desc"):
             value = n.get(attr) or ""
-            if value == target or (contains and target in value):
+            if value == target or (contains and target.lower() in value.lower()):
                 print(*centre(n.get("bounds")))
                 return 0
     return 1

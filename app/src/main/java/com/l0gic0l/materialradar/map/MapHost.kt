@@ -55,7 +55,10 @@ class MapState(start: Camera) {
     val camera: Camera get() = Camera(eye.center, eye.zoom)
     val viewport: Viewport? get() = size?.let { eye.viewport(it.width.value, it.height.value) }
 
-    fun go(at: LatLon, zoom: Double? = null, animated: Boolean = true) { moves.trySend(Move(at, zoom, animated = animated)) }
+    fun go(at: LatLon, zoom: Double? = null, animated: Boolean = true) {
+        // As long as there is no map on the screen, this is simply where it will start.
+        if (size == null) eye = Eye(at, zoom ?: eye.zoom, 0.0) else moves.trySend(Move(at, zoom, animated = animated))
+    }
     fun zoom(by: Double) { moves.trySend(Move(by = by)) }
     fun north() { moves.trySend(Move(north = true)) }
 

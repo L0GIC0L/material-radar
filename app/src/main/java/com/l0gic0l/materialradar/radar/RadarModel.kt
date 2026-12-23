@@ -29,6 +29,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -89,6 +90,9 @@ class RadarModel(
                 map.night = night
             }
         }
+        // Whoever turns to another place wants to see that one on the map as well, unless it was just touched there.
+        val first = weather.state.value.current?.id
+        scope.launch { weather.state.map { it.current?.id }.distinctUntilChanged().dropWhile { it == first }.collect { id -> if (id != tapped?.name?.id) weather.state.value.current?.let(::go) } }
         scope.launch { weather.state.map { Triple(it.here, it.places, it.current) }.distinctUntilChanged().collectLatest { pin(); setup?.let(::overlays) } }
         // Looking back, the warnings are those of the time on the timeline, in steps of a quarter of an hour.
         scope.launch {

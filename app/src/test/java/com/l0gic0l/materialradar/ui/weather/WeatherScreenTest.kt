@@ -173,6 +173,11 @@ class WeatherScreenTest {
         shot("welcome")
     }
 
+    @Test fun theFirstStartAtNight() {
+        show(places = emptyList(), at = noon.plusSeconds(11 * 3600))
+        shot("welcome_night")
+    }
+
     @Config(qualifiers = "w891dp-h411dp-xhdpi")
     @Test fun sideways() {
         val app = show()

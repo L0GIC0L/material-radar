@@ -262,13 +262,11 @@ private fun Foot(f: Forecast, report: Report, at: LatLon, now: Instant) {
 /** The very first page: a sky, and the two ways to a forecast. */
 @Composable
 private fun Welcome(now: Instant, visible: Boolean, locating: Boolean, modifier: Modifier, onLocate: () -> Unit, onSearch: () -> Unit) {
-    val zone = java.time.ZoneId.systemDefault()
-    // Nobody knows where this is yet; the clock is enough for day and night.
-    val hour = now.atZone(zone).let { it.hour + it.minute / 60.0 }
-    val altitude = 55 * kotlin.math.sin((hour - 6) / 12 * Math.PI)
+    // Nobody knows where this is yet; the clock is enough for day and night. The sun or the moon stands high, clear of the words.
+    val day = now.atZone(java.time.ZoneId.systemDefault()).hour in 6..17
     Box(modifier) {
-        SkyScene(SkyState(Condition(Sky.PARTLY_CLOUDY), 40, altitude, (((hour - 6).mod(12.0)) / 12).toFloat(), SunMoon.moonPhase(now).toFloat(), false, 4f), Modifier.fillMaxSize(), visible)
-        Column(Modifier.align(Alignment.Center).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 28.dp, vertical = 24.dp).widthIn(max = 460.dp).padding(bottom = 60.dp)) {
+        SkyScene(SkyState(Condition(Sky.CLEAR), 0, if (day) 65.0 else -20.0, 0.5f, SunMoon.moonPhase(now).toFloat(), false, 4f), Modifier.fillMaxSize(), visible)
+        Column(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 28.dp, vertical = 24.dp).widthIn(max = 460.dp).padding(bottom = 60.dp)) {
             Text("Where should the weather be?", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.semantics { heading() })
             Text("Forecast, rain and warnings for as many places as you like, and a radar for all of them.", style = MaterialTheme.typography.bodyLarge, color = Color.White, modifier = Modifier.padding(top = 12.dp, bottom = 24.dp))
             Button(onLocate, Modifier.fillMaxWidth().heightIn(min = 60.dp), enabled = !locating, contentPadding = ButtonDefaults.ContentPadding) {

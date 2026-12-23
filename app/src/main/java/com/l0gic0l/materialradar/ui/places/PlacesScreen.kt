@@ -214,11 +214,11 @@ private fun Warned(alerts: List<Alert>) {
     }
 }
 
-/** The time there, with the day if it is another one than here. */
+/** The time there, with the day if it is another one than here. It is not torn apart where a line ends. */
 @Composable
 private fun clock(there: ZonedDateTime, here: ZonedDateTime): String {
     val time = LocalUnits.current.time(there)
-    return if (there.toLocalDate() == here.toLocalDate()) time else "${there.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)} $time"
+    return (if (there.toLocalDate() == here.toLocalDate()) time else "${there.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.US)} $time").replace(' ', '\u00A0')
 }
 
 @Composable

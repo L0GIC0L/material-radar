@@ -52,7 +52,7 @@ class RadarModelTest {
         Tones(0xFFD0BCFF.toInt(), 0xFFEFB8C8.toInt(), 0xFFF2B8B5.toInt(), dark = true), MapColors.of(MapStyle.DARK, true, 0, 0, 0),
     )
 
-    private fun TestScope.model(setup: RadarModel.Setup = looks, place: Place? = norman): RadarModel {
+    private fun TestScope.model(setup: RadarModel.Setup = looks, place: Place? = norman, shown: Boolean = true): RadarModel {
         radar = FakeRadar { start + testScheduler.currentTime / 1000 }
         val web = object : Web {
             override suspend fun bytes(url: String, maxAge: Int): ByteArray {
@@ -65,6 +65,7 @@ class RadarModelTest {
         val weather = Weather(web, Store(folder.root), backgroundScope, io) { Instant.ofEpochSecond(start + testScheduler.currentTime / 1000) }
         if (place != null) weather.addPlace(place)
         return RadarModel(web, backgroundScope, weather, io) { start + testScheduler.currentTime / 1000 }.also {
+            if (!shown) return@also
             it.setup(setup)
             it.map.sized(DpSize(400.dp, 700.dp))
             it.show(true)
@@ -86,6 +87,38 @@ class RadarModelTest {
         val m = model(place = null)
         assertTrue(m.map.eye.zoom < 4)
         assertTrue(m.map.eye.center in Mosaic.Region.CONUS)
+    }
+
+    private fun RadarModel.moves() = generateSequence { map.moves.tryReceive().getOrNull() }.map { it.at }.toList()
+
+    @Test fun thePlaceThatIsChosenIsShown() = runTest {
+        val m = model(place = null)
+        wait(1)
+        m.weather.addPlace(norman)
+        wait(1)
+        assertEquals("the first one", listOf(norman.at), m.moves())
+        val home = Place(Place.HERE, "Tulsa", "Oklahoma", LatLon(36.15, -95.99))
+        m.weather.setHere(home)
+        wait(1)
+        assertEquals("only found, not chosen", emptyList<LatLon>(), m.moves())
+        m.weather.select(Place.HERE)
+        wait(1)
+        assertEquals(listOf(home.at), m.moves())
+        m.weather.setHere(home.copy(at = LatLon(36.3, -95.8)))
+        m.weather.renamePlace("n", "Grandma")
+        wait(1)
+        assertEquals("the map does not run after the phone", emptyList<LatLon>(), m.moves())
+    }
+
+    /** Nobody opens the radar to see it fly there first. */
+    @Test fun aPlaceChosenBeforeTheRadarWasOpenedIsWhereItStarts() = runTest {
+        val m = model(place = null, shown = false)
+        wait(1)
+        m.weather.addPlace(norman)
+        wait(1)
+        assertEquals(norman.at, m.map.eye.center)
+        assertEquals(RadarModel.NEAR, m.map.eye.zoom, 0.0)
+        assertEquals(emptyList<LatLon>(), m.moves())
     }
 
     @Test fun tappingTellsWhatIsThere() = runTest {
