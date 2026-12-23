@@ -37,13 +37,18 @@ else an accent as on the phone. The palette is the phone's, handed on to Wear's 
 
 ## Tiles and complications
 
-- Tiles: **Weather** (now and the next hours), **Days**, **Radar** (the newest picture around the first place).
-- Complications: temperature (with the day's range), chance of rain, UV index, wind.
+- Tiles: **Weather** (now and the next hours, or the worst warning), **Next days**, **Radar** (the newest picture, about
+  180 km across). They are about the first place in the list, and a tap opens it.
+- Complications: temperature (with the day's range), chance of rain or snow in the next 12 hours, UV index, wind.
 
-The system asks for them, and the answer always comes at once from what is known, hour by hour for as long as the
-forecast reaches, so that they stay right without waking the app. When what is known is older than the chosen
-interval, a job fetches the weather and then has them drawn again. Nothing is fetched while neither is in use and the
-app is closed.
+The system asks for them, and the answer always comes at once from what is known. It covers the next hours one by one
+(six on the tile, twelve in a complication, three days on the tile of the days), so that they stay right without waking
+the app; a forecast older than two hours says so. When what is known is older than the chosen interval, a job fetches the
+weather and then has them drawn again; the radar tile does the same after ten minutes. Nothing is fetched while neither
+is in use and the app is closed.
+
+How many hours and days fit follows from the round edge and the size of the letters. The pictures (the sky, the symbols,
+the map with the rain) are drawn by the app and sent along: about 20 kB for the weather, 10 to 50 kB for the radar.
 
 ## Left out
 

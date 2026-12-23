@@ -166,12 +166,15 @@ fun SkyScene(state: SkyState, modifier: Modifier = Modifier, active: Boolean = t
     )
 }
 
-/** The same as a still picture, for widgets. [round] cuts its corners off; without its [disc] there are words all over it. */
-fun skyPicture(state: SkyState, scheme: ColorScheme, dark: Boolean, size: DpSize, density: Density, round: Dp = 0.dp, disc: Boolean = true): ImageBitmap = with(density) {
+/**
+ * The same as a still picture, for widgets, and for the tile on a [watch] with its words in the middle.
+ * [round] cuts its corners off; without its [disc] there are words all over it.
+ */
+fun skyPicture(state: SkyState, scheme: ColorScheme, dark: Boolean, size: DpSize, density: Density, round: Dp = 0.dp, disc: Boolean = true, watch: Boolean = false): ImageBitmap = with(density) {
     val pixels = Size(size.width.toPx(), size.height.toPx())
     val out = ImageBitmap(pixels.width.toInt().coerceAtLeast(1), pixels.height.toInt().coerceAtLeast(1))
     val look = lookOf(state, scheme, dark)
-    val scene = Scene(state, look, Scene.hill(state, look, scheme, dark), pixels, this)
+    val scene = Scene(state, look, Scene.hill(state, look, scheme, dark), pixels, this, watch)
     CanvasDrawScope().draw(this, LayoutDirection.Ltr, Canvas(out), pixels) {
         clipPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, pixels), CornerRadius(round.toPx()))) }) { with(scene) { draw(MOMENT, 0f, full = false, open = false, disc) } }
     }

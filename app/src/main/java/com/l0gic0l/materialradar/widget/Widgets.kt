@@ -4,7 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
-import androidx.compose.ui.graphics.toArgb
 import androidx.glance.GlanceId
 import androidx.glance.action.ActionParameters
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
@@ -13,10 +12,7 @@ import androidx.glance.appwidget.updateAll
 import com.l0gic0l.materialradar.RadarApp
 import com.l0gic0l.materialradar.data.AppState
 import com.l0gic0l.materialradar.data.WidgetSetup
-import com.l0gic0l.materialradar.map.BaseMap
-import com.l0gic0l.materialradar.map.MapColors
 import com.l0gic0l.materialradar.map.Pin
-import com.l0gic0l.materialradar.radar.Tones
 import com.l0gic0l.materialradar.ui.theme.isDark
 import com.l0gic0l.materialradar.ui.theme.schemeOf
 import com.l0gic0l.materialradar.work.Schedule
@@ -59,11 +55,7 @@ internal fun sceneOf(context: Context, state: AppState, number: Int): Scene? {
 internal fun sceneOf(context: Context, state: AppState, setup: WidgetSetup, width: Int, height: Int): Scene? {
     val place = state.placeOf(setup) ?: return null
     val prefs = state.prefs
-    val dark = prefs.isDark(context.night)
-    val s = schemeOf(context, prefs, context.night)
-    val map = prefs.radar.map
-    val style = BaseMap.json(map, MapColors.of(map, dark, s.surface.toArgb(), s.onSurface.toArgb(), s.primary.toArgb()), listOf(Pin(place.at, "place", place.name)))
-    return Scene(place.at, setup.reach.zoom, width, height, setup.loop, dark, style, prefs.radar, Tones(s.primary.toArgb(), s.tertiary.toArgb(), s.error.toArgb(), dark))
+    return sceneOf(place, setup.reach.zoom, width, height, setup.loop, prefs.radar, schemeOf(context, prefs, context.night), prefs.isDark(context.night), Pin(place.at, "place", place.name))
 }
 
 internal val Context.night get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES

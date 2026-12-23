@@ -92,6 +92,16 @@ class RadarPicturesTest {
         assertEquals(emptyList<Any>(), p.read(7)?.frames.orEmpty())
     }
 
+    /** For whoever draws them without having asked for them. */
+    @Test fun saysWhetherTheyAreOfWhatIsWanted() = runTest {
+        val p = pictures()
+        assertNull(p.read(7, scene))
+        p.make()
+        assertEquals(start, p.read(7, scene)!!.made)
+        assertNull("another place", p.read(7, scene.copy(at = LatLon(25.77, -80.19))))
+        assertNull("another look", p.read(7, scene.copy(style = "another style")))
+    }
+
     @Test fun nothingIsMadeTwiceWithinMinutes() = runTest {
         val p = pictures()
         p.make()

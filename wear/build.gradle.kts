@@ -75,7 +75,8 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.work.testing)
-    testImplementation(libs.androidx.wear.tiles.renderer)
+    // What draws tiles on a watch, for the tests to draw them the same way; its resources would not reach them otherwise.
+    debugImplementation(libs.androidx.wear.tiles.renderer)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)

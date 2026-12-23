@@ -5,15 +5,21 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.toArgb
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LookAhead
 import com.l0gic0l.materialradar.data.LoopLength
 import com.l0gic0l.materialradar.data.LoopStep
+import com.l0gic0l.materialradar.data.Place
 import com.l0gic0l.materialradar.data.RadarPrefs
 import com.l0gic0l.materialradar.data.SatelliteKind
 import com.l0gic0l.materialradar.data.Store
 import com.l0gic0l.materialradar.data.Web
+import com.l0gic0l.materialradar.map.BaseMap
 import com.l0gic0l.materialradar.map.Eye
+import com.l0gic0l.materialradar.map.MapColors
+import com.l0gic0l.materialradar.map.Pin
 import com.l0gic0l.materialradar.radar.RadarEngine
 import com.l0gic0l.materialradar.radar.Still
 import com.l0gic0l.materialradar.radar.Tones
@@ -40,7 +46,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 
-/** What a radar widget is to show. Pictures that were made for something else are of no use to it. */
+/** What a radar widget, or the tile on a watch, is to show. Pictures that were made for something else are of no use to it. */
 data class Scene(val at: LatLon, val zoom: Double, val width: Int, val height: Int, val loop: Boolean, val dark: Boolean, val style: String, private val radar: RadarPrefs, val tones: Tones) {
     /** An hour in steps of ten minutes; more would be too much for a widget to hold. In so small a picture the stations add little, for a lot of data. */
     val prefs = radar.copy(sharp = false, length = LoopLength.HOUR, step = LoopStep.COARSE, ahead = LookAhead.OFF, satellite = SatelliteKind.OFF, overlays = emptySet(), autoPlay = false, speed = RadarPrefs().speed, legend = true, rotate = false)
@@ -51,10 +57,16 @@ data class Scene(val at: LatLon, val zoom: Double, val width: Int, val height: I
     val key get() = "$land $loop $dark $prefs $tones"
 }
 
+/** The radar around [place] in the colors of [scheme], with a [pin] on the place if there is one to be drawn. */
+fun sceneOf(place: Place, zoom: Double, width: Int, height: Int, loop: Boolean, radar: RadarPrefs, scheme: ColorScheme, dark: Boolean, pin: Pin?): Scene {
+    val style = BaseMap.json(radar.map, MapColors.of(radar.map, dark, scheme.surface.toArgb(), scheme.onSurface.toArgb(), scheme.primary.toArgb()), listOfNotNull(pin))
+    return Scene(place.at, zoom, width, height, loop, dark, style, radar, Tones(scheme.primary.toArgb(), scheme.tertiary.toArgb(), scheme.error.toArgb(), dark))
+}
+
 class Shot(val time: Long, val picture: Bitmap)
 
-/** The pictures of a radar widget: the [map], and what lies over it in the same place and shape, from the oldest to the newest. */
-class Strip(val map: Bitmap?, val frames: List<Shot>, val credit: String, val dark: Boolean)
+/** The pictures of a radar widget: the [map], and what lies over it in the same place and shape, from the oldest to the newest; and when they were [made]. */
+class Strip(val map: Bitmap?, val frames: List<Shot>, val credit: String, val dark: Boolean, val made: Long = 0)
 
 /** Pixels per dp for the map and for each of [frames] pictures of the radar, so that together they stay below the [limit] in bytes. */
 fun scales(width: Int, height: Int, frames: Int, density: Float, limit: Long): Pair<Float, Float> {
@@ -110,10 +122,11 @@ class RadarPictures(
         return stills.isNotEmpty()
     }
 
-    suspend fun read(number: Int): Strip? = withContext(io) {
-        val kept = store(number).read(KEPT, Kept.serializer()) ?: return@withContext null
+    /** The pictures of widget [number]; if there is a [scene] they have to be of it, and not of what was wanted before. */
+    suspend fun read(number: Int, scene: Scene? = null): Strip? = withContext(io) {
+        val kept = store(number).read(KEPT, Kept.serializer())?.takeIf { scene == null || it.scene == scene.key } ?: return@withContext null
         fun picture(name: String): Bitmap? = BitmapFactory.decodeFile(File(home(number), name).path)
-        Strip(if (kept.land != null) picture(MAP) else null, kept.times.mapNotNull { t -> picture("$t.png")?.let { Shot(t, it) } }, kept.credit, kept.dark)
+        Strip(if (kept.land != null) picture(MAP) else null, kept.times.mapNotNull { t -> picture("$t.png")?.let { Shot(t, it) } }, kept.credit, kept.dark, kept.made)
     }
 
     fun forget(number: Int) { home(number).deleteRecursively() }

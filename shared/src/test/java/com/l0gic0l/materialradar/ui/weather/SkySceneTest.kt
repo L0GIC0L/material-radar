@@ -98,6 +98,14 @@ class SkySceneTest {
         assertTrue("higher at noon", discOnRound(0.4f, 1f).y < discOnRound(0.1f, 0.3f).y)
     }
 
+    @Test fun inTheStillPictureForAWatchToo() {
+        val night = SkyState(Condition(Sky.CLEAR), 0, -40.0, 0.2f, 0.5f, false, 3f)
+        val p = skyPicture(night, lightColorScheme(), true, DpSize(200.dp, 200.dp), Density(1f), watch = true).toPixelMap()
+        fun bright(columns: IntRange) = columns.sumOf { x -> (0 until 200).count { y -> p[x, y].luminance() > 0.6f } }
+        assertTrue("the moon", bright(12..48) > 400)
+        assertTrue("room for the number", bright(50..150) < 60)
+    }
+
     @Test fun followsTheSunOfThePlace() {
         val now = Fixtures.pittsburgh.now
         val zone = ZoneId.of("America/New_York")

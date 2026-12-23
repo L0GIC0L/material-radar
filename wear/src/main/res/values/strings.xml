@@ -1,3 +1,15 @@
 <resources>
     <string name="app_name">Material Radar</string>
+
+    <string name="tile_weather">Weather</string>
+    <string name="tile_weather_about">The weather now and in the next hours</string>
+    <string name="tile_days">Next days</string>
+    <string name="tile_days_about">The weather of the next days</string>
+    <string name="tile_radar">Radar</string>
+    <string name="tile_radar_about">The rain around you</string>
+
+    <string name="source_temperature">Temperature</string>
+    <string name="source_rain">Chance of rain</string>
+    <string name="source_sun">UV index</string>
+    <string name="source_wind">Wind</string>
 </resources>

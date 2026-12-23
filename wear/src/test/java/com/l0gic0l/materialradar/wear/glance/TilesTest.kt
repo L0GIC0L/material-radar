@@ -1,0 +1,339 @@
+package com.l0gic0l.materialradar.wear.glance
+
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.core.graphics.drawable.toBitmap
+import androidx.core.view.children
+import androidx.test.core.app.ApplicationProvider
+import androidx.wear.protolayout.ActionBuilders
+import androidx.wear.protolayout.DeviceParametersBuilders.DEVICE_PLATFORM_WEAR_OS
+import androidx.wear.protolayout.DeviceParametersBuilders.DeviceParameters
+import androidx.wear.protolayout.DeviceParametersBuilders.SCREEN_SHAPE_ROUND
+import androidx.wear.protolayout.LayoutElementBuilders
+import androidx.wear.protolayout.ResourceBuilders
+import androidx.wear.protolayout.expression.VersionBuilders.VersionInfo
+import androidx.wear.tiles.RequestBuilders.TileRequest
+import androidx.wear.tiles.TileBuilders.Tile
+import androidx.wear.tiles.renderer.TileRenderer
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
+import androidx.work.workDataOf
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialradar.data.AccentColor
+import com.l0gic0l.materialradar.data.UiPrefs
+import com.l0gic0l.materialradar.ui.away
+import com.l0gic0l.materialradar.ui.home
+import com.l0gic0l.materialradar.wear.LARGE
+import com.l0gic0l.materialradar.wear.SMALL
+import com.l0gic0l.materialradar.wear.TestWatch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.concurrent.Executor
+import kotlin.math.abs
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The tiles, drawn by what draws them on a watch. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = TestWatch::class, qualifiers = LARGE)
+class TilesTest {
+    private val app get() = ApplicationProvider.getApplicationContext<TestWatch>()
+
+    @Before fun noWorkOnItsOwn() {
+        WorkManagerTestInitHelper.initializeTestWorkManager(app)
+        app.weather.setPrefs { UiPrefs(dynamicColor = false) }
+    }
+
+    private class Answer(val tile: Tile, val pictures: ResourceBuilders.Resources)
+
+    private fun know(vararg down: String) = runBlocking { app.answers.down += down; app.weather.addPlace(home); app.weather.refreshAll() }
+    private fun at(day: Int, hour: Int, minute: Int = 0): Instant = LocalDate.of(2026, 12, day).atTime(hour, minute).atZone(ZoneId.of("America/New_York")).toInstant()
+
+    private fun ask(tile: Class<out PlaceTile>): Answer {
+        val c = app.resources.configuration
+        val device = DeviceParameters.Builder().setScreenWidthDp(c.screenWidthDp).setScreenHeightDp(c.screenHeightDp).setScreenDensity(app.resources.displayMetrics.density).setFontScale(c.fontScale)
+            .setScreenShape(SCREEN_SHAPE_ROUND).setDevicePlatform(DEVICE_PLATFORM_WEAR_OS).setRendererSchemaVersion(VersionInfo.Builder().setMajor(1).setMinor(600).build()).build()
+        val request = TileRequest.Builder().setDeviceConfiguration(device).build()
+        val answer = runBlocking { Robolectric.buildService(tile).create().get().answer(request) }
+        return Answer(answer, request.scope.collectResources())
+    }
+
+    private fun Answer.layout(time: Instant): LayoutElementBuilders.Layout {
+        val t = time.toEpochMilli()
+        fun length(e: androidx.wear.protolayout.TimelineBuilders.TimelineEntry) = e.validity?.let { it.endMillis - it.startMillis } ?: Long.MAX_VALUE
+        return tile.tileTimeline!!.timelineEntries.filter { e -> e.validity.let { it == null || t in it.startMillis until it.endMillis } }.minBy(::length).layout!!
+    }
+
+    /** Draws it as it looks at that [time]. */
+    private fun Answer.draw(time: Instant = app.time, name: String? = null): View {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
+        val screen = FrameLayout(activity).apply { setBackgroundColor(android.graphics.Color.BLACK) }
+        activity.setContentView(screen)
+        TileRenderer(activity, Executor { it.run() }) {}.inflateAsync(layout(time), pictures, screen).get()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        if (name != null) screen.captureRoboImage("src/test/screenshots/wear_tile_$name.png", RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(applyDeviceCrop = true)))
+        return screen
+    }
+
+    private fun View.all(): List<View> = listOf(this) + ((this as? ViewGroup)?.children?.flatMap { it.all() }?.toList() ?: emptyList())
+    private fun View.words() = all().filterIsInstance<TextView>().map { it.text.toString() }
+
+    /** Nothing may be cut off by the round edge, or end in dots. */
+    private fun View.assertAllFits() {
+        val r = width / 2f
+        for (v in all().filterIsInstance<TextView>()) {
+            val at = IntArray(2).also(v::getLocationInWindow)
+            val wide = v.layout.getLineWidth(0)
+            val left = at[0] + (v.width - wide) / 2
+            for (x in listOf(left, left + wide)) for (y in listOf(at[1] + v.height * 0.25f, at[1] + v.height * 0.75f)) assertTrue("${v.text} at $x, $y", Math.hypot((x - r).toDouble(), (y - height / 2f).toDouble()) <= r)
+            assertEquals("${v.text} is cut off", 0, v.layout.getEllipsisCount(0))
+        }
+    }
+
+    @Test fun theWeatherNowAndTheNextHours() {
+        know("alerts")
+        val view = ask(WeatherTile::class.java).draw(name = "weather")
+        val words = view.words()
+        assertEquals(listOf("Pittsburgh", "47°", "Clear", "↑59°", "↓30°"), words.take(5))
+        assertEquals(listOf("8PM", "46°", "9PM", "46°", "10PM", "44°", "11PM", "44°"), words.drop(5))
+        view.assertAllFits()
+    }
+
+    @Test fun aWarningComesFirst() {
+        know()
+        val view = ask(WeatherTile::class.java).draw(name = "warning")
+        assertTrue(view.words().toString(), "Tornado Warning" in view.words())
+        assertTrue("and there is no room for the rest", "Clear" !in view.words())
+        view.assertAllFits()
+    }
+
+    @Config(qualifiers = SMALL)
+    @Test fun alsoOnASmallWatch() {
+        know("alerts")
+        ask(WeatherTile::class.java).draw(name = "weather_small").assertAllFits()
+        val days = ask(DaysTile::class.java).draw(name = "days_small")
+        days.assertAllFits()
+        assertTrue("four days with their chance of rain", days.words().containsAll(listOf("Today", "Wed", "Thu", "Fri", "94%")))
+    }
+
+    @Config(qualifiers = SMALL, fontScale = 1.24f)
+    @Test fun alsoWithLargeLetters() {
+        know("alerts")
+        val view = ask(WeatherTile::class.java).draw(name = "weather_small_large")
+        assertTrue(view.words().toString(), view.words().containsAll(listOf("47°", "8PM", "9PM", "10PM")))
+        view.assertAllFits()
+        ask(DaysTile::class.java).draw(name = "days_small_large").assertAllFits()
+    }
+
+    /** Hours may pass before the system asks again. */
+    @Test fun theWeatherGoesOnByItself() {
+        know("alerts")
+        val tile = ask(WeatherTile::class.java)
+        assertEquals("46°", tile.draw(at(22, 20, 30)).words()[1])
+        val later = tile.draw(at(23, 0, 10)).words()
+        assertEquals("as it is in the middle of that hour", "42°", later[1])
+        assertEquals("nothing new has come for hours", "Updated 5 h ago", later[3])
+        assertEquals("1AM", later[4])
+    }
+
+    @Test fun afterMidnightItIsTheNextDay() {
+        app.time = at(22, 23, 30)
+        know("alerts")
+        val later = ask(WeatherTile::class.java).draw(at(23, 0, 10), "weather_later").words()
+        assertEquals("the high and the low of the new day", listOf("↑60°", "↓39°"), later.slice(3..4))
+        assertEquals("1AM", later[5])
+    }
+
+    @Test fun byDay() {
+        app.time = at(24, 12, 30)
+        know("alerts")
+        ask(WeatherTile::class.java).draw(name = "weather_day").assertAllFits()
+    }
+
+    /** Also the picture in the watch's list of tiles, res/drawable-nodpi/tile_weather.jpg. */
+    @Test fun inTheSun() {
+        app.time = at(25, 14, 30)
+        know("alerts")
+        val view = ask(WeatherTile::class.java).draw(name = "weather_sun")
+        assertTrue(view.words().toString(), "Sunny" in view.words())
+        view.assertAllFits()
+    }
+
+    @Test fun inTheRain() {
+        app.time = at(23, 14, 30)
+        know("alerts")
+        ask(WeatherTile::class.java).draw(name = "weather_rain").assertAllFits()
+    }
+
+    /** The longest there are, on the smallest watch. */
+    @Config(qualifiers = SMALL)
+    @Test fun withLongWords() {
+        app.time = at(24, 12, 30)
+        runBlocking { app.weather.addPlace(home.copy(name = "Rancho Santa Margarita")); app.weather.refreshAll() }
+        val view = ask(WeatherTile::class.java).draw(name = "weather_long")
+        val dots = view.all().filterIsInstance<TextView>().filter { it.layout.getEllipsisCount(0) > 0 }.map { it.text.toString() }
+        assertEquals("only the name may end in dots", listOf("Rancho Santa Margarita"), dots)
+    }
+
+    @Test fun theDays() {
+        know("alerts")
+        val tile = ask(DaysTile::class.java)
+        val view = tile.draw(name = "days")
+        val words = view.words()
+        assertEquals("Pittsburgh", words[0])
+        assertEquals(listOf("Today", "Wed", "Thu", "Fri", "Sat"), words.filter { it in listOf("Today", "Wed", "Thu", "Fri", "Sat", "Sun") })
+        assertTrue(words.toString(), words.containsAll(listOf("59°", "30°", "60°", "39°", "94%")))
+        view.assertAllFits()
+        val tomorrow = tile.draw(at(23, 9)).words()
+        assertEquals("after midnight the next day is today", listOf("Today", "Thu"), tomorrow.filter { it in listOf("Today", "Wed", "Thu") })
+        assertTrue("60°" in tomorrow)
+    }
+
+    /** The widest numbers there are. */
+    private fun extremes() {
+        app.forecast = { json ->
+            listOf("temperature_2m_min" to "-23.6", "temperature_2m_max" to "40.3", "precipitation_probability_max" to "100").fold(json) { s, (name, value) ->
+                Regex("(\"$name\":)\\[[^]]*]").replace(s) { m -> m.groupValues[1] + m.value.substringAfter(':').replace(Regex("[-0-9.]+|null"), value) }
+            }
+        }
+        know("alerts")
+        val view = ask(DaysTile::class.java).draw(name = "days_wide_${app.resources.configuration.screenWidthDp}")
+        assertTrue(view.words().toString(), view.words().containsAll(listOf("−10°", "105°", "100%")))
+        view.assertAllFits()
+    }
+
+    @Test fun wideNumbersOnALargeWatch() = extremes()
+
+    @Config(qualifiers = SMALL)
+    @Test fun wideNumbersOnASmallWatch() = extremes()
+
+    @Test fun anOldForecastSaysSo() {
+        know("alerts")
+        app.time = at(23, 1, 30)
+        assertTrue("Updated 6 h ago" in ask(WeatherTile::class.java).draw(name = "weather_old").words())
+    }
+
+    @Test fun beforeThereIsAnythingToShow() {
+        for (tile in listOf(WeatherTile::class.java, DaysTile::class.java, RadarTile::class.java)) {
+            val words = ask(tile).draw(name = "no_place").words()
+            assertEquals("${tile.simpleName} $words", listOf("Where are you?", "Set a place"), words)
+        }
+        assertEquals(0, waiting().size)
+        app.weather.addPlace(home)
+        assertTrue("The weather is on its way" in ask(WeatherTile::class.java).draw(name = "no_weather").words())
+        assertTrue("The weather is on its way" in ask(DaysTile::class.java).draw().words())
+        assertTrue("The radar is on its way" in ask(RadarTile::class.java).draw().words())
+        assertEquals("asking three times makes one job of each kind", setOf(Refresh.NAME, Refresh.RADAR), waiting())
+    }
+
+    private fun waiting() = listOf(Refresh.NAME, Refresh.RADAR).filter { n -> WorkManager.getInstance(app).getWorkInfosForUniqueWork(n).get().any { it.state == WorkInfo.State.ENQUEUED } }.toSet()
+
+    @Test fun asksForNewsOnlyWhenItIsOld() {
+        know()
+        ask(WeatherTile::class.java)
+        ask(DaysTile::class.java)
+        assertEquals(emptySet<String>(), waiting())
+        app.time = app.time.plusSeconds(3600)
+        assertTrue("what is known is shown all the same", "46°" in ask(WeatherTile::class.java).draw().words())
+        assertEquals(setOf(Refresh.NAME), waiting())
+    }
+
+    private fun fetchRadar() = runBlocking { TestListenableWorkerBuilder<Refresh>(app, workDataOf(Refresh.RADAR to true)).build().doWork() }
+
+    @Test fun theRadarAroundThePlace() {
+        know("alerts")
+        ask(RadarTile::class.java)
+        assertEquals(setOf(Refresh.RADAR), waiting())
+        fetchRadar()
+        val view = ask(RadarTile::class.java).draw(name = "radar")
+        assertEquals("Pittsburgh", view.words()[0])
+        assertTrue(view.words().toString(), "7:20 PM" in view.words())
+        assertTrue("whose data it is", view.words().any { "NOAA" in it && "OpenStreetMap" in it })
+        view.assertAllFits()
+        val picture = view.all().filterIsInstance<ImageView>().maxBy { it.width }.drawable.toBitmap()
+        val colors = (0 until picture.width step 6).flatMap { x -> (0 until picture.height step 6).map { y -> picture.getPixel(x, y) } }
+        fun near(c: Int, to: Int) = listOf(16, 8, 0).all { abs((c shr it and 255) - (to shr it and 255)) < 6 }
+        assertTrue("land", colors.count { near(it, 0xFF20262B.toInt()) } > 100)
+        assertTrue("and rain", colors.count { (it shr 8 and 255) > 110 && (it shr 8 and 255) > (it and 255) + 30 } > 100)
+        app.time = app.time.plusSeconds(3 * 3600)
+        assertTrue("when that is hours old, it says so", "3 h ago" in ask(RadarTile::class.java).draw(name = "radar_old").words())
+    }
+
+    /** Rain from somewhere else would be worse than none. */
+    @Test fun theRadarOfNoOtherPlace() {
+        know()
+        ask(RadarTile::class.java)
+        fetchRadar()
+        app.weather.addPlace(away)
+        app.weather.orderPlaces(listOf(away.id, home.id))
+        assertTrue("The radar is on its way" in ask(RadarTile::class.java).draw().words())
+    }
+
+    @Test fun aTapOpensWhatItShows() {
+        know()
+        ask(RadarTile::class.java)
+        fetchRadar()
+        fun opens(tile: Class<out PlaceTile>): Map<String, Any?> {
+            val root = ask(tile).layout(app.time).root as LayoutElementBuilders.Box
+            val start = (root.modifiers!!.clickable!!.onClick as ActionBuilders.LaunchAction).androidActivity!!
+            assertEquals("com.l0gic0l.materialradar.wear.MainActivity", start.className)
+            assertEquals(app.packageName, start.packageName)
+            return start.keyToExtraMapping.mapValues { (_, v) -> (v as? ActionBuilders.AndroidBooleanExtra)?.value ?: (v as ActionBuilders.AndroidStringExtra).value }
+        }
+        assertEquals(mapOf("radar" to false, "place" to home.id), opens(WeatherTile::class.java))
+        assertEquals(mapOf("radar" to false, "place" to home.id), opens(DaysTile::class.java))
+        assertEquals(mapOf("radar" to true, "place" to home.id), opens(RadarTile::class.java))
+    }
+
+    /** What is sent to the system at once has to stay below a megabyte, and other tiles may be sent at the same time. */
+    @Test fun isSmallEnoughToBeSent() {
+        know()
+        ask(RadarTile::class.java)
+        fetchRadar()
+        for (tile in listOf(WeatherTile::class.java, DaysTile::class.java, RadarTile::class.java)) {
+            val pictures = ask(tile).pictures
+            val bytes = pictures.idToImageMapping.values.sumOf { it.inlineResource?.data?.size ?: 0 }
+            println("${tile.simpleName}: ${pictures.idToImageMapping.size} pictures, $bytes bytes")
+            assertTrue("${tile.simpleName}: $bytes", bytes in 1..300_000)
+        }
+    }
+
+    /** The colors of the settings, unless the watch face has any to give. */
+    @Test fun wearsTheColorsOfTheApp() {
+        know("alerts")
+        fun ink() = ask(DaysTile::class.java).draw().all().filterIsInstance<TextView>().first { it.text.toString() == "94%" }.currentTextColor
+        val before = ink()
+        app.weather.setPrefs { copy(accent = AccentColor.entries.last { it != accent && it != AccentColor.CUSTOM }) }
+        assertNotEquals(before, ink())
+    }
+
+    @Test fun theListOfTilesHasThemAll() {
+        val found = app.packageManager.queryIntentServices(Intent("androidx.wear.tiles.action.BIND_TILE_PROVIDER").setPackage(app.packageName), PackageManager.GET_META_DATA).map { it.serviceInfo }
+        assertEquals(setOf("WeatherTile", "DaysTile", "RadarTile"), found.map { it.name.substringAfterLast('.') }.toSet())
+        for (info in found) {
+            assertEquals("com.google.android.wearable.permission.BIND_TILE_PROVIDER", info.permission)
+            assertTrue("${info.name} has a name, says what it shows, and has a picture", info.labelRes != 0 && info.descriptionRes != 0 && info.metaData.getInt("androidx.wear.tiles.PREVIEW") != 0)
+        }
+    }
+}

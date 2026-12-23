@@ -103,7 +103,7 @@ private val LIFT = Shadow(Color.Black.copy(alpha = 0.35f), Offset(0f, 1.5f), 9f)
 private fun TextStyle.lifted() = copy(shadow = LIFT)
 
 /** A forecast this old, in seconds, is not to be mistaken for the present. */
-private const val OLD = 2 * 3600
+internal const val OLD = 2 * 3600
 
 /** How much of what comes next can be seen below the weather, to say that there is more. */
 private val PEEK = 46.dp

@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 
         /** Opens the app on its radar or the weather, at the place with that id. */
         fun intent(context: Context, radar: Boolean = false, place: String? = null): Intent =
-            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(RADAR, radar).putExtra(PLACE, place).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(RADAR, radar).putExtra(PLACE, place)
 
         internal fun openingOf(intent: Intent?): Opening? = if (intent?.hasExtra(RADAR) != true) null else Opening(intent.getBooleanExtra(RADAR, false), intent.getStringExtra(PLACE))
     }
