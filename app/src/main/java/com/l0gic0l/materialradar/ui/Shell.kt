@@ -81,6 +81,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -152,7 +153,12 @@ fun Shell(app: PhoneModel, maps: MapHost?, opening: MutableState<Opening?>, fold
     SideEffect { AnimationSpeed.user = prefs.motionSpeed.factor }
     RadarTheme(prefs) {
         BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-            CompositionLocalProvider(LocalFold provides fold, LocalRoom provides roomFor(maxWidth, maxHeight, fold), LocalMapHost provides maps) {
+            // Beside another app there can be less room than on any phone. Then everything is drawn smaller, so that all of it fits.
+            val density = LocalDensity.current
+            val smaller = if (maxWidth < NARROWEST) Density(density.density * (maxWidth / NARROWEST), density.fontScale) else density
+            CompositionLocalProvider(
+                LocalDensity provides smaller, LocalFold provides fold, LocalRoom provides roomFor(maxWidth, maxHeight, fold), LocalMapHost provides maps,
+            ) {
                 Frame(app, prefs, opening)
             }
         }
@@ -160,6 +166,7 @@ fun Shell(app: PhoneModel, maps: MapHost?, opening: MutableState<Opening?>, fold
 }
 
 private val BAR = 64.dp
+private val NARROWEST = 320.dp
 
 @Composable
 private fun Frame(app: PhoneModel, prefs: UiPrefs, opening: MutableState<Opening?>) {

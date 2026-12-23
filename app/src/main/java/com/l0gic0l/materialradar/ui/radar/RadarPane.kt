@@ -54,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -68,12 +69,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -154,16 +158,20 @@ fun RadarPane(
     // moved to another is taken off the screen for a moment, and shows nothing until it has drawn everything again.
     val pane: @Composable (Modifier, Boolean) -> Unit = { m, beside ->
         BoxWithConstraints(m.testTag("pane")) {
-            Box(Modifier.steady(steady).fillMaxSize()) {
-                map(Modifier.fillMaxSize(), visible)
-                Wind(app, overlays, visible)
+            // It keeps its scale where everything else is drawn smaller.
+            val real = Density(LocalContext.current)
+            CompositionLocalProvider(LocalDensity provides real) {
+                Box(Modifier.steady(steady).fillMaxSize()) {
+                    map(Modifier.fillMaxSize(), visible)
+                    Wind(app, overlays, visible)
+                }
             }
             if (beside) {
                 MapFurniture(controls, bottom = 0.dp, tall = null)
                 Credit(controls, Modifier.align(Alignment.BottomStart).padding(2.dp))
             } else {
                 Over(controls(constraints.maxWidth), maxWidth, maxHeight)
-                KeepInView(model, panel, maxWidth.value, maxHeight.value)
+                KeepInView(model, panel, constraints.maxWidth / real.density, constraints.maxHeight / real.density)
             }
         }
     }

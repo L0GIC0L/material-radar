@@ -37,4 +37,12 @@ class FittingTest {
         assertTrue("$wide", wide.getValue("30.00 inHg") > room - 15)
         assertTrue("$wide in $room", wide.values.all { it in 1..room })
     }
+
+    /** With no room at all the letters would be smaller than nothing. */
+    @Test fun nothingGetsTooSmallToBeRead() {
+        val sizes = mutableListOf<Float>()
+        compose.setContent { for (room in listOf(0, 5, 40)) for (t in listOf("30.00 inHg", "")) sizes += fitted(MaterialTheme.typography.titleMedium, room, t).fontSize.value }
+        compose.waitForIdle()
+        assertTrue("$sizes", sizes.all { it > 7.9f })
+    }
 }

@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.ui.adaptive.Fold
@@ -92,6 +93,17 @@ class NothingCutShortTest : InShell() {
 
     @Config(qualifiers = "w344dp-h882dp-xhdpi")
     @Test fun onACoverScreen() = walk()
+
+    @Config(qualifiers = "w320dp-h640dp-xhdpi")
+    @Test fun onTheSmallestPhone() = walk()
+
+    /** The smaller part of an unfolded phone's screen, beside another app. */
+    @Config(qualifiers = "w250dp-h701dp-xhdpi")
+    @Test fun inANarrowWindow() {
+        walk()
+        // Everything is drawn smaller there but the map, which has a scale of its own.
+        assertEquals(250.dp, app.radar.map.size!!.width)
+    }
 
     @Config(qualifiers = "w360dp-h780dp-xhdpi", fontScale = 1.3f)
     @Test fun onASmallPhoneWithLargeLetters() = walk()

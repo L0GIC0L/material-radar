@@ -21,12 +21,12 @@ internal fun Fitting(text: AnnotatedString, modifier: Modifier = Modifier, style
 @Composable
 internal fun Fitting(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, color: Color = Color.Unspecified) = Fitting(AnnotatedString(text), modifier, style, color)
 
-/** The [style], smaller if one of [texts] would not fit into [room]. With the longest there are among them, the size stays while the words change. */
+/** The [style], smaller if one of [texts] would not fit into [room], as far as it can still be read. With the longest there are among them, the size stays while the words change. */
 @Composable
 internal fun fitted(style: TextStyle, room: Int, vararg texts: String): TextStyle {
     val ruler = rememberTextMeasurer()
     // Digits that roll are rounded up to whole pixels one by one, so each letter may need one more.
-    val part = texts.minOf { (room - it.length).toFloat() / ruler.measure(it, style, softWrap = false, maxLines = 1).size.width }
+    val part = texts.minOf { (room - it.length).toFloat() / ruler.measure(it, style, softWrap = false, maxLines = 1).size.width.coerceAtLeast(1) }
     // By way of pixels, as large letters grow less than small ones when Android makes them larger.
-    return if (part >= 1) style else style.copy(fontSize = with(LocalDensity.current) { (style.fontSize.toPx() * 0.97f * part).toSp() })
+    return if (part >= 1) style else style.copy(fontSize = with(LocalDensity.current) { (style.fontSize.toPx() * 0.97f * part).coerceAtLeast(8.sp.toPx()).toSp() })
 }

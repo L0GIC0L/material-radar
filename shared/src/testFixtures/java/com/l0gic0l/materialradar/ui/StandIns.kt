@@ -249,9 +249,13 @@ fun ComposeTestRule.pass(millis: Long) {
     waitForIdle()
 }
 
-/** What stands on the screen with a part missing, because it ends in dots or runs out of its room, or not at all, because no room was left for it. */
+/** What stands on the screen with a part missing, because it ends in dots or runs out of its room, what is torn apart in the middle of a word, too small to be read, or not there at all, because no room was left for it. */
 fun ComposeTestRule.cutShort(): List<String> =
     onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().filter { n -> n.size.height < 2 || n.boundsInRoot.let { it.width > 1 && it.height > 1 } }.mapNotNull { n ->
         val laid = mutableListOf<TextLayoutResult>().also { n.config[SemanticsActions.GetTextLayoutResult].action!!(it) }.first()
-        laid.layoutInput.text.text.takeIf { laid.multiParagraph.didExceedMaxLines || laid.multiParagraph.height > laid.size.height + 1 || (0 until laid.lineCount).any { laid.isLineEllipsized(it) || laid.getLineRight(it) - laid.getLineLeft(it) > laid.size.width + 1 } }
+        val text = laid.layoutInput.text.text
+        fun missing(line: Int) = laid.isLineEllipsized(line) || laid.getLineRight(line) - laid.getLineLeft(line) > laid.size.width + 1
+        fun torn(line: Int) = laid.getLineEnd(line).let { it in 1 until text.length && text[it - 1].isLetterOrDigit() && text[it].isLetterOrDigit() }
+        val tiny = laid.layoutInput.style.fontSize.let { it.isSp && !(it.value > 7.9f) }
+        text.takeIf { tiny || laid.multiParagraph.didExceedMaxLines || laid.multiParagraph.height > laid.size.height + 1 || (0 until laid.lineCount).any { missing(it) || torn(it) } }
     }
