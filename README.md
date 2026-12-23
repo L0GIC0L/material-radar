@@ -77,8 +77,8 @@ JDK 21 and the Android SDK (platform 37) are all it takes; there are no keys to 
 
 The second line leaves an APK that can be installed right away in `app/build/outputs/apk/release/`. Without
 `-PdebugSigned` it is left unsigned, for whoever publishes it. Two workflows run on every pull request: one tests and
-builds, the other drives the app on the emulator of a phone and of a foldable (`scripts/qa/emulator-qa.sh`) and keeps
-the screenshots.
+builds, the other drives the app on the emulators of a phone, a foldable and an old phone with Android 8
+(`scripts/qa/emulator-qa.sh`) and keeps the screenshots.
 
 ## License
 
