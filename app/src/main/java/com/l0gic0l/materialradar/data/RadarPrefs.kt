@@ -19,6 +19,7 @@ enum class SatelliteKind(val label: String) { OFF("Off"), INFRARED("Infrared"), 
 /** Things drawn over the map. */
 enum class Overlay(val label: String, val note: String) {
     WARNINGS("Warnings", "Tornado, storm and flood warnings"),
+    ALERTS("All alerts", "Winter storms, floods, wind, heat: every county with an alert"),
     CELLS("Storm tracks", "Where each storm is heading in the next hour"),
     LIGHTNING("Lightning", "Strikes in the last 15 minutes"),
     WIND("Wind", "Moving air, as particles"),

@@ -118,6 +118,13 @@ object SunMoon {
         return SunEq(declination, eqTime, norm360(apparent))
     }
 
+    /** The place where the sun is straight overhead. */
+    fun overhead(at: Instant): LatLon {
+        val sun = sunEq(jd(at))
+        val minutes = (at.epochSecond % 86400) / 60.0
+        return LatLon(sun.declination, (180 - (minutes + sun.eqTime) / 4 + 540).mod(360.0) - 180)
+    }
+
     /** cos of the hour angle at which the sun is at [altitude]; beyond ±1 it never gets there. */
     private fun cosHourAngle(altitude: Double, lat: Double, declination: Double): Double {
         val phi = lat.coerceIn(-89.9999, 89.9999)
