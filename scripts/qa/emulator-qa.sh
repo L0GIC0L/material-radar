@@ -99,8 +99,11 @@ scroll_to() {
   done
 }
 
-# Opens the app at one of its screens: weather, radar or search.
-open_at() { adb shell am start -n "$PKG/$CODE.MainActivity" --es screen "$1" >/dev/null; sleep 2; }
+# Opens the app at one of its screens, weather, radar or search, just as its widgets and notifications do. Without
+# the flags (a new task, cleared down to this page) Android drops the request while a share sheet is still on top.
+open_at() { adb shell am start -a android.intent.action.VIEW -f 0x14000000 -n "$PKG/$CODE.MainActivity" --es screen "$1" >/dev/null; sleep 2; }
+# The settings open where they were left, and touched again at their first page.
+settings() { tap "Settings"; tap "Settings"; }
 
 # Types $1 into the search for places and picks the result called $2.
 add_place() {
@@ -199,8 +202,8 @@ elif [ "$PHONE" = pixel_2 ]; then
   adb shell input swipe $((W * 9 / 10)) $((H / 2)) $((W / 10)) $((H / 2)) 250; sleep 3; picture 35-home-next
 else
   # From here on the loop stands still, so that the screen can be read.
-  adb shell am start -n "$PKG/$CODE.MainActivity" --es screen weather >/dev/null; sleep 1
-  tap "Settings"
+  open_at weather
+  settings
   tap "Radar"
   scroll_to "Play by itself"
   tap "Play by itself" && shot 09-settings-radar
@@ -208,7 +211,8 @@ else
   expect "Play" && shot 10-radar
   tap "Layers" && shot 11-radar-layers
   tap "Map" && shot 12-radar-map-styles
-  tap "Satellite" && sleep 3 && shot 13-radar-satellite
+  tap "Satellite" && sleep 10 && shot 13-radar-satellite
+  tap "Terrain" && sleep 10 && picture 13-radar-terrain
   tap "Dark"
   tap "Close"
   tap "Radar stations" && shot 14-radar-stations
@@ -230,13 +234,13 @@ else
   tap "Places"
   tap "Edit" && shot 31-places-edit
   tap "Rename Pittsburgh"
-  expect "Save" && adb shell input keyevent KEYCODE_MOVE_END && adb shell input text "%shome"
+  expect "Save" && tap "Pittsburgh" && adb shell input keyevent KEYCODE_MOVE_END && adb shell input text "%shome"
   tap "Save"
   expect "Pittsburgh home" && shot 32-renamed
   tap "Done"; shot 33-places
 
   # ---- Notifications and widgets ---------------------------------------------------------------------------
-  tap "Settings" && shot 34-settings
+  settings; shot 34-settings
   tap "Updates and alerts"
   scroll_to "Send a sample"
   tap "Send a sample"
@@ -272,7 +276,7 @@ else
 
   # ---- Another look, and a second start ----------------------------------------------------------------------
   open_at weather
-  tap "Settings"
+  settings
   tap "Look" && scroll_to "Candy" && tap "Candy" && shot 42-look
   adb shell cmd uimode night yes; sleep 2
   open_at weather; sleep 2; shot 43-weather-dark
