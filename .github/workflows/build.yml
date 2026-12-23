@@ -20,6 +20,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
+      # The screen tests run on Android's own classes, which Robolectric fetches while they run. Maven Central turns
+      # the shared machines of GitHub away now and then (429), so what was fetched once is kept.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
       - name: Unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug -Proborazzi.test.record=true
 
