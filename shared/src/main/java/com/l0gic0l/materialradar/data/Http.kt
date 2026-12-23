@@ -59,7 +59,7 @@ class Http(cacheDir: File, room: Long = 160L shl 20) : Web {
         val request = Request.Builder().url(url).apply {
             if (maxAge > 0) tag(Keep::class.java, Keep(maxAge)) else cacheControl(CacheControl.FORCE_NETWORK)
         }.build()
-        return client.newCall(request).await().use { r -> if (r.isSuccessful) r.body!!.bytes() else throw WebError(r.code) }
+        return client.newCall(request).await().use { r -> if (r.isSuccessful) r.body.bytes() else throw WebError(r.code) }
     }
 
     /** Reads the whole body before it returns, off the caller's thread. */
@@ -69,7 +69,7 @@ class Http(cacheDir: File, room: Long = 160L shl 20) : Web {
             override fun onFailure(call: Call, e: IOException) { if (c.isActive) c.resumeWithException(e) }
             override fun onResponse(call: Call, response: Response) {
                 val whole = try {
-                    val body = response.body!!
+                    val body = response.body
                     response.newBuilder().body(body.bytes().toResponseBody(body.contentType())).build()
                 } catch (e: IOException) {
                     return onFailure(call, e)

@@ -28,6 +28,6 @@ val SOURCES: List<Source> = listOf(
 val LIBRARIES: List<Source> = listOf(
     Source("MapLibre Native", "Draws the map. BSD 2-Clause License", "https://github.com/maplibre/maplibre-native"),
     Source("Jetpack Compose and AndroidX", "The screens, widgets and background updates. Apache License 2.0", "https://developer.android.com/jetpack"),
-    Source("OkHttp", "Talks to the network. Apache License 2.0", "https://square.github.io/okhttp/"),
+    Source("OkHttp", "Talks to the network. Apache License 2.0", "https://lysine.dev/okhttp/"),
     Source("Kotlin", "The language, its coroutines and its serialization. Apache License 2.0", "https://kotlinlang.org/"),
 )

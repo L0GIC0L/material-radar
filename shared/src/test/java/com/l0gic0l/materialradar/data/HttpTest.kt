@@ -1,9 +1,19 @@
 package com.l0gic0l.materialradar.data
 
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.net.SocketAddress
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import javax.net.SocketFactory
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import okhttp3.Dns
+import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
@@ -64,6 +74,34 @@ class HttpTest {
         val start = System.nanoTime()
         job.cancelAndJoin()
         assertTrue((System.nanoTime() - start) < 2_000_000_000L)
+    }
+
+    /** A network that loses whatever is sent by IPv6, so that one waits for an answer as long as one can. */
+    private object HalfANetwork : SocketFactory() {
+        override fun createSocket() = object : Socket() {
+            override fun connect(to: SocketAddress, timeout: Int) {
+                if ((to as InetSocketAddress).address !is Inet6Address) return super.connect(to, timeout)
+                val end = System.nanoTime() + timeout * 1_000_000L
+                while (System.nanoTime() < end) { if (isClosed) throw SocketException("given up"); Thread.sleep(10) }
+                throw SocketTimeoutException("no answer")
+            }
+        }
+        override fun createSocket(host: String, port: Int) = throw UnsupportedOperationException()
+        override fun createSocket(host: String, port: Int, from: InetAddress, by: Int) = throw UnsupportedOperationException()
+        override fun createSocket(host: InetAddress, port: Int) = throw UnsupportedOperationException()
+        override fun createSocket(host: InetAddress, port: Int, from: InetAddress, by: Int) = throw UnsupportedOperationException()
+    }
+
+    /** NOAA's servers have two addresses of the newer kind, and phones ask those first. */
+    @Test fun anAddressThatDoesNotAnswerHoldsNothingUp() {
+        server.enqueue(MockResponse().setBody("rain"))
+        val book = object : Dns { override fun lookup(hostname: String) = listOf("2001:db8::1", "2001:db8::2", "127.0.0.1").map(InetAddress::getByName) }
+        val client = http.client.newBuilder().dns(book).socketFactory(HalfANetwork).build()
+        val start = System.nanoTime()
+        val answer = client.newCall(Request.Builder().url("http://radar.test:${server.port}/").build()).execute().use { it.body.string() }
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertEquals("rain", answer)
+        assertTrue("it took $ms ms", ms < 3000)
     }
 
     @Test fun takesNoMoreRoomThanItIsGiven() {
