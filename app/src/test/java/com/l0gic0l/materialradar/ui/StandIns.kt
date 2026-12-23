@@ -112,8 +112,8 @@ class StandInMap(private val land: Color = Color(0xFF1B2024), private val line: 
     override suspend fun still(style: String, view: Viewport, density: Float): Bitmap? = Bitmap.createBitmap((view.width * density).toInt(), (view.height * density).toInt(), Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF1B2024.toInt()); stills += style }
 }
 
-/** The recorded weather, and a line of storms that moves east over Pittsburgh, with snow in the north. */
-class StormWeb(private val now: () -> Long) : Web {
+/** The recorded weather, and a line of storms that moves east over Pittsburgh, with snow in the north. [rain], if given, is what falls in each of the sixteen quarters of an hour that were recorded dry. */
+class StormWeb(private val rain: String? = null, private val now: () -> Long) : Web {
     private val fake = FakeRadar(now)
     val asked = mutableListOf<String>()
     val down get() = fake.down
@@ -128,7 +128,7 @@ class StormWeb(private val now: () -> Long) : Web {
             "air-quality" in url -> "weather/air.json"
             "geocoding" in url -> "weather/places.json"
             "&models=ecmwf_ifs025,gfs" in url -> return MODELS.encodeToByteArray()
-            "v1/forecast" in url -> "weather/forecast.json"
+            "v1/forecast" in url -> return Fixtures.bytes("weather/forecast.json").decodeToString().let { if (rain == null) it else DRY.replaceFirst(it, "$1$rain") }.encodeToByteArray()
             "alerts/active" in url -> "weather/alerts.json"
             else -> null
         }
@@ -186,6 +186,7 @@ class StormWeb(private val now: () -> Long) : Web {
         /** Kept from test to test, since drawing takes the longest. */
         val made = mutableMapOf<String, ByteArray>()
         const val GRAIN = 3
+        val DRY = Regex("(\"precipitation\":)\\[0.0(,0.0){15}]")
         fun colors(table: String) = table.chunked(6).map { (0xFF000000 or it.toLong(16)).toInt() }
         val NOAA = colors(Legends.NOAA_DBZ)
         val RAIN = colors(Legends.HRRR_RAIN)

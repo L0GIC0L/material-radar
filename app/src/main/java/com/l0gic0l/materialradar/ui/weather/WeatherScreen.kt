@@ -202,6 +202,12 @@ private fun SmallBar(place: Place, f: Forecast, now: Instant) {
     }
 }
 
+/** The cards that take the whole width where there are two columns: the hourly one, and one that would stand alone above it. */
+internal fun wideCards(cards: List<CardId>): Set<CardId> {
+    val hourly = cards.indexOf(CardId.HOURLY)
+    return if (hourly % 2 == 1) setOf(CardId.HOURLY, cards[hourly - 1]) else setOf(CardId.HOURLY)
+}
+
 @Composable
 private fun Cards(
     app: AppModel, place: Place, report: Report?, status: Status, now: Instant, active: Boolean, beside: Boolean, columns: Int, grid: LazyStaggeredGridState, modifier: Modifier, hero: (@Composable () -> Unit)?, onRadar: () -> Unit,
@@ -210,7 +216,10 @@ private fun Cards(
     val f = report?.forecast
     val models: suspend () -> ModelRuns = remember(place.at) { { app.weather.models(place) } }
     val alerts = report?.alerts.orEmpty().filter { it.activeAt(now) }
-    val cards = if (f == null) emptyList() else prefs.shownCards.filter { it != CardId.RADAR || !beside }.filter { it != CardId.AIR || report.air != null }
+    val units = LocalUnits.current
+    val rain = remember(f, now, units) { f != null && Words.rainAhead(f, now, units) != null }
+    val cards = if (f == null) emptyList() else prefs.shownCards.filter { when (it) { CardId.RAIN -> rain; CardId.RADAR -> !beside; CardId.AIR -> report.air != null; else -> true } }
+    val wide = wideCards(cards)
     LazyVerticalStaggeredGrid(
         StaggeredGridCells.Fixed(columns), modifier.testTag("cards"), grid, PaddingValues(MARGIN, if (hero == null) MARGIN else 0.dp, MARGIN, barRoom + 20.dp),
         verticalItemSpacing = 12.dp, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -221,7 +230,7 @@ private fun Cards(
         }
         if (alerts.isNotEmpty()) item("alerts", span = StaggeredGridItemSpan.FullLine) { AlertCards(alerts, now, f?.zoneId ?: app.zone, Modifier.arriving(0)) }
         cards.forEachIndexed { i, id ->
-            item(id.name, id.name, if (id == CardId.HOURLY) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane) {
+            item(id.name, id.name, if (id in wide) StaggeredGridItemSpan.FullLine else StaggeredGridItemSpan.SingleLane) {
                 Card(app, id, place, f!!, report, now, active, prefs, models, Modifier.arriving(i + 1), onRadar)
             }
         }

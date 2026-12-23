@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.data.CardId
@@ -216,6 +218,32 @@ class WeatherScreenTest {
         val app = show(UiPrefs(theme = ThemeMode.LIGHT, dynamicColor = false), at = noon)
         app.ready()
         shot("columns")
+    }
+
+    private fun width(name: String) = compose.onNodeWithContentDescription(name, substring = true).getBoundsInRoot().let { it.right - it.left }
+
+    @Config(qualifiers = "w700dp-h1000dp-xhdpi")
+    @Test fun aCardThatWouldStandAloneTakesBothColumns() {
+        val app = show(web = StormWeb("[0,0,0.4,0.9,2.1,3.2,1.4,0.6,0.2,0,0,0,0.3,0.5,0,0]") { Fixtures.recorded.epochSecond })
+        app.ready()
+        shot("columns_rain")
+        assertTrue("the rain, above the hours", width("Rain by the quarter of an hour") > 560.dp)
+    }
+
+    @Config(qualifiers = "w700dp-h1000dp-xhdpi")
+    @Test fun aCardWithNothingToSayDoesNotCount() {
+        // By noon the recorded quarters of an hour are over, so there is no rain card, and the days are alone above the hours.
+        val app = show(UiPrefs(theme = ThemeMode.DARK, dynamicColor = false, cards = listOf(CardId.RAIN, CardId.DAILY, CardId.HOURLY, CardId.RADAR)), at = noon)
+        app.ready()
+        assertTrue("the days, above the hours", width("Tomorrow:") > 560.dp)
+    }
+
+    @Test fun onlyAnOddCardIsMadeWide() {
+        assertEquals(setOf(CardId.HOURLY, CardId.RAIN), wideCards(listOf(CardId.RAIN, CardId.HOURLY, CardId.DAILY, CardId.RADAR)))
+        assertEquals(setOf(CardId.HOURLY), wideCards(listOf(CardId.RAIN, CardId.RADAR, CardId.HOURLY, CardId.DAILY)))
+        assertEquals(setOf(CardId.HOURLY, CardId.DAILY), wideCards(listOf(CardId.RAIN, CardId.RADAR, CardId.DAILY, CardId.HOURLY)))
+        assertEquals(setOf(CardId.HOURLY), wideCards(listOf(CardId.HOURLY, CardId.DAILY)))
+        assertEquals(setOf(CardId.HOURLY), wideCards(listOf(CardId.RAIN, CardId.DAILY, CardId.RADAR)))
     }
 
     @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 1.6f)
