@@ -60,31 +60,34 @@ crown() {
   log "turned the crown by $1"
   sleep 2
 }
-# The weather service turns away whoever asks too often, and shares of what is asked from here come from others on the same network.
-ask_again() {
-  for _ in 1 2 3 4 5 6; do
-    dump
-    find_node "Try again" >/dev/null || return 0
-    log "the weather service is busy"
-    sleep 25
-    tap "Try again"; sleep 5
-  done
-}
 # A finger that comes from the left edge, which is how one goes back on a watch.
 swipe_back() { adb shell input swipe 1 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 300; sleep 2; }
-# Writes $1 on the system's page for that and sends it. The keyboard cannot be read from outside: some take the Enter key
-# for sending, with others one has to touch the arrow at the upper right. When it was the wrong way, the page is back.
+# Touches the keys for $1 one after the other. They lie in the same places on every round watch, here in thousandths.
+touch_keys() {
+  local rows=(qwertyuiop asdfghjkl zxcvbnm) x=(85 96 180) step=(92 101 107) y=(432 581 730) taps="" i r key before
+  for ((i = 0; i < ${#1}; i++)); do
+    key=${1:i:1}
+    for r in 0 1 2; do
+      before=${rows[r]%%"${key,,}"*}
+      [ "$before" = "${rows[r]}" ] || taps+="input tap $(((x[r] + ${#before} * step[r]) * W / 1000)) $((y[r] * H / 1000)); "
+    done
+  done
+  adb shell "$taps"
+}
+# Writes $1 on the system's page for that and sends it with the arrow at the upper right. The keyboard cannot be read
+# from outside, but where the system goes afterwards can. Not every version takes what adb writes, nor the Enter key.
 write() {
-  local xy way ways="enter arrow"
-  [ "$API" -ge 35 ] && ways="arrow enter"
-  for way in $ways; do
-    # Most ask first how one would like to write, and the keyboard asks the first time whether it may read the contacts.
+  local way xy
+  # Otherwise it asks for this when it is opened for the first time, each version in its own way.
+  adb shell pm grant com.google.android.inputmethod.latin android.permission.READ_CONTACTS
+  for way in finger adb; do
     dump; xy=$(find_node "Keyboard" --contains) && adb shell input tap $xy && sleep 3
-    dump; xy=$(find_node "Deny") && adb shell input tap $xy && sleep 3
-    adb shell input text "$1"; sleep 2; picture "08-written-$way"
-    if [ "$way" = enter ]; then adb shell input keyevent KEYCODE_ENTER; else adb shell input tap $((W * 83 / 100)) $((H * 29 / 100)); fi
-    sleep 4
-    dump; find_node "Keyboard" --contains >/dev/null || { log "sent by $way"; return 0; }
+    if [ "$way" = finger ]; then touch_keys "$1"; else adb shell input text "$1"; fi
+    sleep 2; picture "08-written-by-$way"
+    adb shell input tap $((W * 83 / 100)) $((H * 29 / 100)); sleep 3
+    case $(in_front) in *inputmethod*) log "the arrow does not send it"; adb shell input keyevent KEYCODE_ENTER; sleep 3 ;; esac
+    case $(in_front) in "$PKG"/*) log "written by $way"; return 0 ;; esac
+    log "in front of the app: $(in_front)"
   done
 }
 # Whether the screen looks different in two pictures.
@@ -98,6 +101,10 @@ wear() {
   case $ANSWER in *result=1*) return 0 ;; *) return 1 ;; esac
 }
 
+# Leaves the app for the watch face without pressing a key, after which the system would mark whatever can be tapped.
+to_face() { wear SYSUI show-watchface; sleep 3; }
+# On the smallest screens this is the last of the weather that can be seen without scrolling.
+weather_shown() { expect "High " --contains; }
 # One that was added a moment ago is not always there yet.
 show_tile() { for _ in 1 2 3 4 5; do wear SYSUI show-tile --ei index "$1" && return 0; sleep 3; done; fail "tile $1 cannot be shown"; }
 
@@ -120,7 +127,7 @@ expect "Where are you?" && shot 01-welcome
 tap "Use my location" && sleep 2 && shot 02-permission
 scroll_to "While using" --contains; tap "While using" --contains
 sleep 5; ask_again
-expect "Feels like" --contains && sleep 4
+weather_shown && sleep 4
 shot 03-weather
 for n in 1 2 3 4 5 6 7 8; do scroll_down; shot "04-more-$n"; done
 to_top
@@ -134,7 +141,7 @@ write "Pittsburgh"
 expect "Pennsylvania" --contains && shot 09-found
 # The page is headed Pittsburgh as well; the state is only on the button.
 tap "Pennsylvania" --contains && sleep 3 && ask_again
-expect "Feels like" --contains && sleep 3 && shot 10-second-place
+weather_shown && sleep 3 && shot 10-second-place
 
 # ---- Radar -------------------------------------------------------------------------------------------------
 # The loop plays by itself, so its first pictures are taken without reading the screen.
@@ -142,6 +149,7 @@ open_at true
 sleep 14
 picture 11-radar-first
 sleep 1; picture 11-radar-later
+frames 5
 film 11-radar 8
 # A touch brings the buttons back. The one in the middle of the lower edge halts the loop, and then all can be read.
 adb shell input tap $((W / 2)) $((H / 2)); sleep 1; picture 11-radar-buttons
@@ -164,7 +172,7 @@ expect "Radar pictures" && sleep 6 && shot 19-radar-light
 swipe_back
 # The list behind is where it was left.
 to_top
-expect "Feels like" --contains && shot 20-left-by-swipe
+weather_shown && shot 20-left-by-swipe
 
 # ---- Settings ----------------------------------------------------------------------------------------------
 scroll_to "Settings" && tap "Settings" && expect "Temperature" && shot 21-settings
@@ -172,15 +180,13 @@ scroll_to "Accent color" && tap "Accent color" && shot 22-accent
 
 # ---- Tiles -------------------------------------------------------------------------------------------------
 # What the system asks for while the app is closed. They are about the first place, which is where the watch is.
-adb shell input keyevent KEYCODE_HOME; sleep 2
+to_face
 adb shell am kill "$PKG"
 wear SURFACE version
 for tile in WeatherTile DaysTile RadarTile; do
   if wear SURFACE add-tile --ecn component "$PKG/$CODE.glance.$tile"; then
     index=$(echo "$ANSWER" | grep -oE "Index=\[[0-9]+\]" | grep -oE "[0-9]+")
     show_tile "${index:-0}"; sleep 8
-    # After a key was pressed, the system marks what can be tapped; a finger that slides a little ends that.
-    adb shell input swipe $((W / 2)) $((H / 2)) $((W / 2)) $((H * 6 / 10)) 120; sleep 1
     picture "30-$tile"
     expect "Baton Rouge" --contains
   else
@@ -196,7 +202,7 @@ expect "Radar pictures" && picture 31-opened-by-tile
 
 # ---- Complications -----------------------------------------------------------------------------------------
 # The face that shows while the watch starts has none, so one of Google's takes its place.
-adb shell input keyevent KEYCODE_HOME; sleep 2
+to_face
 faces=com.google.android.wearable.watchface
 face=$faces.rwf/$faces.numerique.NumeriqueWatchFaceService
 wear SURFACE set-watchface --ecn component "$face" || fail "the watch face cannot be changed"
@@ -215,12 +221,12 @@ adb shell dumpsys activity services "$PKG" >"$OUT/services.txt"
 app_log
 adb shell am force-stop "$PKG"
 start
-expect "Feels like" --contains && shot 50-second-start
+weather_shown && shot 50-second-start
 # Without a connection, what was loaded stays.
 adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable; sleep 3
 adb shell am force-stop "$PKG"
 start
-expect "Feels like" --contains && shot 51-offline
+weather_shown && shot 51-offline
 open_at true; sleep 5; picture 52-offline-radar
 adb shell cmd connectivity airplane-mode disable; adb shell svc wifi enable; adb shell svc data enable
 

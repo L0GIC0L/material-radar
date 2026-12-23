@@ -44,7 +44,7 @@ search_for() {
 add_place() {
   open_at search
   search_for "$1" "$2"
-  tap "$2"
+  tap "$2"; sleep 5; ask_again
   expect "Feels like" --contains
 }
 
@@ -55,7 +55,7 @@ adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
 expect "Where should the weather be?" && shot 01-welcome
 tap "Search for a place"
 search_for "Baton" "Baton Rouge" && shot 02-search
-tap "Baton Rouge"
+tap "Baton Rouge"; sleep 5; ask_again
 expect "Feels like" --contains
 sleep 4
 shot 03-weather
@@ -70,6 +70,7 @@ open_at radar
 sleep 12
 picture 08-radar-first
 sleep 1; picture 08-radar-later
+frames 5
 film 08-radar 8
 
 if [ "$PHONE" = pixel_fold ]; then

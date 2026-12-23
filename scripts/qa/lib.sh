@@ -46,6 +46,12 @@ film() {
   adb shell rm -f /sdcard/film.mp4 >/dev/null 2>&1
 }
 
+# How many frames the app draws in $1 seconds. An emulator has no graphics chip, so a real device should get more.
+frames() {
+  adb shell dumpsys gfxinfo "$PKG" reset >/dev/null; sleep "$1"
+  log "in $1 s: $(adb shell dumpsys gfxinfo "$PKG" | tr -d '\r' | grep -m 1 "Total frames rendered")"
+}
+
 # Taps the node whose text or description is $1 (pass --contains to match part of it).
 tap() {
   for _ in $(seq 1 15); do
@@ -78,6 +84,18 @@ expect() {
   picture "fail-$FAILS"
   fail "'$1' never appeared"
   return 1
+}
+
+# The machines that run this share their address with many others, and at times the weather service has had enough of
+# all of them. Then it is asked again, for up to three minutes.
+ask_again() {
+  for _ in 1 2 3 4 5 6; do
+    for _ in 1 2 3 4; do dump && break; sleep 1; done
+    find_node "Try again" >/dev/null || return 0
+    log "the weather service is busy"
+    sleep 25
+    tap "Try again"; sleep 5
+  done
 }
 
 size() {
