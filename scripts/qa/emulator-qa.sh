@@ -237,6 +237,9 @@ else
   dump; xy=$(python3 "$HERE/ui.py" find "$OUT/ui.xml" " mi " --contains) && adb shell input tap $xy && sleep 6
   tap "Close" && shot 15-radar-one-station
   tap "Back to now, all radars"
+  # Two double taps bring the map two levels closer, where the nearest station adds its detail.
+  for _ in 1 2; do adb shell "input tap $((W / 2)) $((H * 4 / 10)); input tap $((W / 2)) $((H * 4 / 10))"; sleep 2; done
+  expect "NOAA K" --contains && sleep 10 && shot 15-radar-close
   tap "Past storms" && shot 16-radar-past
   scroll_to "Moore tornado" --contains
   tap "Moore" --contains && sleep 8 && picture 17-radar-moore

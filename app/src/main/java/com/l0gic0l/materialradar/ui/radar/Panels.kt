@@ -170,6 +170,7 @@ private fun RadarChoices(prefs: RadarPrefs, onChange: (RadarPrefs.() -> RadarPre
     PanelTitle("Colors")
     PaletteChoice(prefs.colors) { onChange { copy(colors = it) } }
     PercentSlider("Opacity", prefs.opacity, 20..100, Modifier.padding(top = 18.dp)) { onChange { copy(opacity = it) } }
+    Toggle("Sharper up close", prefs.sharp) { onChange { copy(sharp = it) } }
     Toggle("Smooth", prefs.smooth) { onChange { copy(smooth = it) } }
     Toggle("Hide very weak echoes", prefs.hideWeak) { onChange { copy(hideWeak = it) } }
     Toggle("Show the color scale", prefs.legend) { onChange { copy(legend = it) } }

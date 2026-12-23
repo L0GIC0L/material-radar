@@ -117,8 +117,9 @@ object TypeMap {
     private const val CELL = 8
 
     /**
-     * Joins an echo picture (as [Scale.DBZ]) with a coarser picture of what falls into [Scale.TYPED]. The type is
-     * known only where something reaches the ground; elsewhere the nearest known one counts, and rain without any.
+     * Joins an echo picture (as [Scale.DBZ]) with one of what falls, which is coarser by a power of two, into
+     * [Scale.TYPED]. The type is known only where something reaches the ground; elsewhere the nearest known one counts,
+     * and rain without any.
      */
     fun merge(dbz: ByteArray, width: Int, height: Int, types: ByteArray, typeWidth: Int, typeHeight: Int): ByteArray {
         val cw = (typeWidth + CELL - 1) / CELL
@@ -137,19 +138,23 @@ object TypeMap {
             }
             cells = next
         }
+        // 1 for snow, -1 for rain; where both meet, the line is drawn where a curve through these goes through 0.
+        val side = FloatArray(types.size) { i ->
+            val type = types[i].toInt()
+            val snows = if (type != 0) type == SNOW.toInt() else cells[i / typeWidth / CELL * cw + i % typeWidth / CELL] > 0
+            if (snows) 1f else -1f
+        }
+        val finer = if (side.any { it != side[0] }) Finer(typeWidth, typeHeight, width / typeWidth) else null
+        val line = FloatArray(width) { side[0] }
         // The strengths of a kind lie 64 apart, so one table for each is enough.
         val rain = ByteArray(256) { if (it == 0) 0 else Scales.typed(Kind.RAIN, Scales.dbzAt(it)) }
         val snow = ByteArray(256) { if (it == 0) 0 else Scales.typed(Kind.SNOW, Scales.dbzAt(it)) }
         val out = ByteArray(dbz.size)
         for (y in 0 until height) {
-            val ty = y * typeHeight / height
+            finer?.row(side, y, 0, line)
             for (x in 0 until width) {
                 val raw = dbz[y * width + x].toInt() and 0xFF
-                if (raw == 0) continue
-                val tx = x * typeWidth / width
-                val type = types[ty * typeWidth + tx].toInt()
-                val snows = if (type != 0) type == SNOW.toInt() else cells[ty / CELL * cw + tx / CELL] > 0
-                out[y * width + x] = (if (snows) snow else rain)[raw]
+                if (raw != 0) out[y * width + x] = (if (line[x] > 0) snow else rain)[raw]
             }
         }
         return out

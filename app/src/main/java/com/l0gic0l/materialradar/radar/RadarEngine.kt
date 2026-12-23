@@ -95,7 +95,8 @@ class RadarEngine(
     /** Pictures that go with the loop: for each slot the nearest one, if it is within [most] seconds. */
     private class Track(val source: RadarSource, val moments: List<Moment>, val most: Long)
 
-    private class Plan(val slots: List<Slot>, val measured: RadarSource, val ahead: RadarSource?, val extras: Map<Layer, Track>) {
+    /** [measured] is what there is, [best] what there would be if every service were up. */
+    private class Plan(val slots: List<Slot>, val best: RadarSource?, val measured: RadarSource, val ahead: RadarSource?, val extras: Map<Layer, Track>) {
         val sources = (listOfNotNull(measured, ahead) + extras.values.map { it.source }).distinct()
 
         fun of(layer: Layer, slot: Slot): Wanted? =
@@ -110,8 +111,8 @@ class RadarEngine(
     }
 
     /** What is on the map now, to paint only what changed. */
-    private data class Look(val frame: Frame?, val lut: IntArray?, val smooth: Boolean) {
-        override fun equals(other: Any?) = other is Look && other.frame === frame && other.lut === lut && other.smooth == smooth
+    private data class Look(val frame: Frame?, val lut: IntArray?, val smooth: Boolean, val window: MapWindow?) {
+        override fun equals(other: Any?) = other is Look && other.frame === frame && other.lut === lut && other.smooth == smooth && other.window == window
         override fun hashCode() = System.identityHashCode(frame)
     }
 
@@ -119,11 +120,11 @@ class RadarEngine(
         private var colors = IntArray(0)
         private var picture: Bitmap? = null
 
-        fun paint(frame: Frame, lut: IntArray, smooth: Boolean): Bitmap {
-            val w = frame.window.width
-            val h = frame.window.height
+        fun paint(frame: Frame, lut: IntArray, smooth: Boolean, window: MapWindow = frame.window): Bitmap {
+            val w = window.width
+            val h = window.height
             if (colors.size != w * h) colors = IntArray(w * h)
-            Painter.paint(frame, lut, smooth, colors)
+            Painter.paint(frame, lut, smooth, colors, window)
             val b = picture?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { picture = it }
             b.setPixels(colors, 0, w, 0, 0, w, h)
             return b
@@ -141,6 +142,9 @@ class RadarEngine(
 
     private val windows = mutableMapOf<RadarSource, MapWindow>()
     private val frames = mutableMapOf<Wanted, Frame>()
+
+    /** The pictures that could not be had when they were last asked for. */
+    private val missing = mutableSetOf<Wanted>()
     private val luts = mutableMapOf<Scale, IntArray>()
     private val canvases = mutableMapOf<Layer, Canvas>()
     private val shown = mutableMapOf<Layer, Look>()
@@ -156,9 +160,14 @@ class RadarEngine(
         this.view = view
         val plan = plan
         val same = plan != null && _state.value.problem == null && plan.sources.all { s -> windows[s].let { it != null && MapWindow.next(it, view, s.levels, s.grid) === it } } &&
-            (_state.value.mode != Mode.Live || plan.measured == RadarSource.measured(view.center, view.zoom, prefs.product))
+            (_state.value.mode != Mode.Live || plan.best == choice(view).first())
         if (!same) restart(DEBOUNCE)
+        // Of what is coarser than the map only the part in view is painted.
+        paints.trySend(Unit)
     }
+
+    /** The radars for what the map shows, the best one first. */
+    private fun choice(view: Viewport) = RadarSource.measured(view.center, view.zoom, prefs.product, prefs.sharp, (plan?.best as? Closeup)?.site)
 
     fun configure(prefs: RadarPrefs, tones: Tones) {
         val old = this.prefs
@@ -167,7 +176,7 @@ class RadarEngine(
         this.tones = tones
         if (repaint) luts.clear()
         if (plan == null) startsPlaying = prefs.autoPlay else if (prefs.autoPlay != old.autoPlay) if (prefs.autoPlay) play() else pause()
-        fun part(p: RadarPrefs) = listOf(p.product, p.length, p.step, p.ahead, p.satellite, Overlay.LIGHTNING in p.overlays)
+        fun part(p: RadarPrefs) = listOf(p.product, p.sharp, p.length, p.step, p.ahead, p.satellite, Overlay.LIGHTNING in p.overlays)
         if (part(old) != part(prefs)) restart(0) else paints.trySend(Unit)
     }
 
@@ -211,7 +220,7 @@ class RadarEngine(
     /** What the picture on the map says about a point, or null where it says nothing. */
     fun read(at: LatLon): Reading? {
         val slot = _state.value.slot ?: return null
-        val frame = plan?.of(Layer.RADAR, slot)?.let { frames[it] } ?: return null
+        val frame = plan?.let { frame(it, Layer.RADAR, slot) } ?: return null
         val raw = frame.window.index(at).takeIf { it >= 0 }?.let { frame.data[it].toInt() and 0xFF } ?: return null
         if (raw == 0) return null
         return when (frame.scale) {
@@ -227,7 +236,7 @@ class RadarEngine(
     fun along(at: LatLon): List<Int> {
         val plan = plan ?: return emptyList()
         return plan.slots.map { slot ->
-            val frame = plan.of(Layer.RADAR, slot)?.let { frames[it] } ?: return@map 0
+            val frame = frame(plan, Layer.RADAR, slot) ?: return@map 0
             val i = frame.window.index(at)
             if (i < 0) 0 else lut(frame.scale)[frame.data[i].toInt() and 0xFF].let { if (it ushr 24 == 0) 0 else it }
         }
@@ -280,6 +289,8 @@ class RadarEngine(
             val plan = plan(view)
             settle(plan, view)
             fetch(plan)
+            // Whatever has stood in is no longer needed.
+            frames.keys.retainAll(plan.order.toSet())
             if (plan.slots.any { !it.ahead && plan.of(Layer.RADAR, it) in frames }) null else lastFailure?.let(Problem::of)
         } catch (e: CancellationException) {
             throw e
@@ -292,13 +303,14 @@ class RadarEngine(
     /** Asks everyone involved what they have, and lines it up. */
     private suspend fun plan(view: Viewport): Plan = coroutineScope {
         val mode = _state.value.mode
+        val choice = if (mode == Mode.Live) choice(view) else emptyList()
         val extras = async { if (mode is Mode.Past) emptyMap() else extras(view) }
         val ahead = async {
             val source = if (mode == Mode.Live && prefs.ahead != LookAhead.OFF) RadarSource.ahead(view.center, view.zoom, prefs.product) else null
             source?.let { s -> orNull { s.moments(web) }?.let { s to it } }
         }
         val (measured, moments) = when (mode) {
-            Mode.Live -> live(view)
+            Mode.Live -> live(choice)
             is Mode.Site -> Station(mode.id, mode.velocity).let { it to it.moments(web) }
             is Mode.Past -> Archive(mode.from, PAST_MINUTES).let { it to it.moments(web) }
         }
@@ -306,19 +318,16 @@ class RadarEngine(
         // The forecast goes on from a mosaic of the same area; it says nothing about the other half of the world.
         val next = ahead.await()?.takeIf { measured is Mosaic || view.center in Mosaic.Region.CONUS }
         val slots = if (mode is Mode.Past) moments.map { Slot(it, false) } else Loop.build(moments, next?.second.orEmpty(), prefs)
-        Plan(slots, measured, next?.first, extras.await())
+        Plan(slots, choice.firstOrNull(), measured, next?.first, extras.await())
     }
 
-    /** The best service for the place, or the worldwide one when that is down or has fallen asleep. */
-    private suspend fun live(view: Viewport): Pair<RadarSource, List<Moment>> {
-        val best = RadarSource.measured(view.center, view.zoom, prefs.product)
-        if (best !is RainViewer) try {
-            val moments = best.moments(web)
-            if (moments.isNotEmpty() && clock() - moments.last().time < ASLEEP) return best to moments
-        } catch (e: IOException) {
-            // The next one is asked instead.
+    /** The first of the [choice] that has something to show and has not fallen asleep. All but the last build on the same mosaic: when that is down, so are they. */
+    private suspend fun live(choice: List<RadarSource>): Pair<RadarSource, List<Moment>> {
+        for (source in choice.dropLast(1)) {
+            val moments = try { source.moments(web) } catch (e: IOException) { break }
+            if (moments.isNotEmpty() && clock() - moments.last().time < ASLEEP) return source to moments
         }
-        return RainViewer().let { it to it.moments(web) }
+        return choice.last().let { it to it.moments(web) }
     }
 
     private suspend fun extras(view: Viewport): Map<Layer, Track> = buildMap {
@@ -331,18 +340,30 @@ class RadarEngine(
         val old = plan
         for (s in new.sources) windows[s] = MapWindow.next(windows[s], view, s.levels, s.grid)
         windows.keys.retainAll(new.sources.toSet())
-        frames.keys.retainAll(new.order.toSet())
+        missing.retainAll(new.order.toSet())
+        frames.keys.retainAll(new.order.toSet() + new.slots.mapNotNull { standIn(new.of(Layer.RADAR, it)!!) })
         plan = new
         _state.update { s ->
             val newest = new.slots.indexOfLast { !it.ahead }
             val index = when {
                 s.mode is Mode.Past && old?.measured != new.measured -> 0
-                old == null || s.slot == null || old.measured != new.measured || s.index == s.newest -> newest
+                old == null || s.slot == null || old.measured.subject != new.measured.subject || s.index == s.newest -> newest
                 else -> s.slot!!.time.let { t -> new.slots.indices.minBy { abs(new.slots[it].time - t) } }
             }
             s.copy(slots = new.slots, newest = newest, index = index, loaded = loaded(new), name = new.measured.name, credits = new.sources.map { it.credit }.distinct(), scale = new.measured.scale)
         }
         paints.trySend(Unit)
+    }
+
+    /** The picture of [layer] for [slot]. As long as it is on its way, one that shows the same a little earlier or later, or more coarsely, stands in for it. */
+    private fun frame(plan: Plan, layer: Layer, slot: Slot): Frame? {
+        val wanted = plan.of(layer, slot) ?: return null
+        return frames[wanted] ?: if (layer == Layer.RADAR && wanted !in missing) standIn(wanted)?.let(frames::get) else null
+    }
+
+    private fun standIn(wanted: Wanted): Wanted? {
+        fun apart(other: Wanted) = abs(other.moment.time - wanted.moment.time)
+        return frames.keys.filter { it.source.subject == wanted.source.subject && apart(it) <= STAND_IN }.minByOrNull(::apart)
     }
 
     private fun loaded(plan: Plan): Set<Int> = plan.slots.indices.filterTo(mutableSetOf()) { i -> plan.of(Layer.RADAR, plan.slots[i])!!.let { w -> frames[w]?.window == windows[w.source] && w in frames } }
@@ -354,8 +375,8 @@ class RadarEngine(
             val window = windows.getValue(w.source)
             if (frames[w]?.window == window) return@associateWith null
             launch {
-                val frame = gate.withPermit { picture(w, window) } ?: return@launch
-                frames[w] = frame
+                val frame = gate.withPermit { picture(w, window) }
+                if (frame == null) missing += w else { missing -= w; frames[w] = frame }
                 _state.update { it.copy(loaded = loaded(plan)) }
                 val slot = _state.value.slot
                 if (slot != null && Layer.entries.any { plan.of(it, slot) == w }) paints.trySend(Unit)
@@ -365,20 +386,8 @@ class RadarEngine(
         if (startsPlaying && plan.slots.size > 1) play()
     }
 
-    /** One picture, with a second try; a single one missing is no reason to complain. */
-    private suspend fun picture(w: Wanted, window: MapWindow): Frame? {
-        for (attempt in 0..1) {
-            if (attempt > 0) delay(RETRY)
-            try {
-                withContext(compute) { w.source.load(web, w.moment, window) }?.let { return it }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                lastFailure = e
-            }
-        }
-        return null
-    }
+    /** One picture; a single one missing is no reason to complain. */
+    private suspend fun picture(w: Wanted, window: MapWindow): Frame? = twice({ lastFailure = it }) { withContext(compute) { w.source.load(web, w.moment, window) } }
 
     private fun run() {
         player?.cancel()
@@ -389,7 +398,7 @@ class RadarEngine(
                 // It rests on the newest picture and at the end, where one wants to look.
                 delay(when (s.index) { s.slots.lastIndex -> 1200L; s.newest -> 600L; else -> (1000 / (pace ?: prefs.speed.framesPerSecond)).toLong() })
                 val plan = plan ?: continue
-                _state.update { it.copy(index = it.slots.indices.map { i -> (it.index + 1 + i) % it.slots.size }.firstOrNull { i -> plan.of(Layer.RADAR, plan.slots[i]) in frames } ?: it.index) }
+                _state.update { it.copy(index = it.slots.indices.map { i -> (it.index + 1 + i) % it.slots.size }.firstOrNull { i -> frame(plan, Layer.RADAR, plan.slots[i]) != null } ?: it.index) }
                 paints.trySend(Unit)
             }
         }
@@ -403,18 +412,19 @@ class RadarEngine(
         val slot = _state.value.slot ?: return
         for (layer in Layer.entries) {
             val wanted = plan.of(layer, slot)
-            val frame = wanted?.let { frames[it] }
+            val frame = frame(plan, layer, slot)
             // Clouds that are still on their way do not blink; an echo from another time would be wrong.
             if (frame == null && wanted != null && layer != Layer.RADAR) continue
-            val look = Look(frame, frame?.let { lut(it.scale) }, prefs.smooth)
+            val window = frame?.let { f -> view?.let { Painter.window(f, it, prefs.smooth) } ?: f.window }
+            val look = Look(frame, frame?.let { lut(it.scale) }, prefs.smooth, window)
             if (look == shown[layer]) continue
-            if (frame == null) {
+            if (frame == null || window == null) {
                 screen.show(layer, null, null)
             } else {
                 val canvas = canvases.getOrPut(layer) { Canvas() }
-                val picture = withContext(compute) { canvas.paint(frame, look.lut!!, look.smooth) }
+                val picture = withContext(compute) { canvas.paint(frame, look.lut!!, look.smooth, window) }
                 if (screen !== this.screen) return
-                screen.show(layer, picture, frame.window)
+                screen.show(layer, picture, window)
             }
             shown[layer] = look
         }
@@ -422,7 +432,6 @@ class RadarEngine(
 
     private companion object {
         const val DEBOUNCE = 250L
-        const val RETRY = 1500L
         const val PARALLEL = 6
 
         /** Milliseconds between two looks for new pictures. */
@@ -430,6 +439,9 @@ class RadarEngine(
 
         /** The first wait after a failure. */
         const val AGAIN = 10_000L
+
+        /** Seconds between two pictures of which one may stand in for the other. */
+        const val STAND_IN = 300L
 
         /** Seconds without a new picture after which a service counts as down. */
         const val ASLEEP = 2700L

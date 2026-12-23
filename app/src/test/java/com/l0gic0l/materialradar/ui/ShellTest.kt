@@ -241,13 +241,13 @@ class UnfoldedTest : InShell() {
         start()
         radarReady()
         compose.onNodeWithTag("hero", useUnmergedTree = true).assertIsDisplayed()
-        assertTrue("the map keeps to its side of the hinge", boundsOf("Live, 0 min old").left >= 846)
+        assertTrue("the map keeps to its side of the hinge", boundsOf("Live, 3 min old").left >= 846)
         shot("book")
         go("Radar")
         compose.onNodeWithTag("hero", useUnmergedTree = true).assertIsNotDisplayed()
         // The panel is open beside the map without being asked for, clear of the hinge, and the timeline is there too.
         assertTrue(boundsOf("Storm tracks").right <= 836)
-        assertTrue(boundsOf("Live, 0 min old").right <= 836)
+        assertTrue(boundsOf("Live, 3 min old").right <= 836)
         shot("book_radar")
         assertEquals(1, maps)
     }

@@ -16,8 +16,16 @@ object Sites {
     /** The nearest one that can see the place at all. */
     fun near(at: LatLon): Site? = all.minBy { it.at.distanceTo(at) }.takeIf { it.at.distanceTo(at) < REACH }
 
+    /** The two nearest of those that see the weather at [at] more finely than the mosaic of all does. The one in use [now] gives way only to one that is clearly nearer. */
+    fun close(at: LatLon, now: Site? = null): List<Site> =
+        all.filter { it.at.distanceTo(at) < CLOSE }.sortedBy { it.at.distanceTo(at) - if (it.id == now?.id) HOLD else 0 }.take(2)
+
     /** Meters; beyond that the beam is above the weather. */
     private const val REACH = 300_000
+
+    /** Meters within which the beam is still narrow enough. */
+    private const val CLOSE = 160_000
+    private const val HOLD = 30_000
 
     private const val TABLE = """
         KABR 45.46 -98.41 Aberdeen, SD

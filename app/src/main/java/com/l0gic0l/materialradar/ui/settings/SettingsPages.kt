@@ -71,6 +71,7 @@ import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -277,6 +278,7 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, versi
                         Column { RowFrame("Radar colors", "From drizzle to hail", Icons.Rounded.ColorLens); PaletteChoice(r.colors, Modifier.padding(start = 14.dp, end = 14.dp, bottom = 14.dp)) { radar { copy(colors = it) } } }
                     }
                     row("Opacity", "transparent percent") { PercentRow("Opacity", "How much of the map shows through", Icons.Rounded.Opacity, r.opacity, 20..100) { radar { copy(opacity = it) } } }
+                    switch("Sharper up close", "Zoomed in, adds what the nearest station sees, four times as fine. Uses more data.", Icons.Rounded.ZoomIn, r.sharp) { copy(radar = r.copy(sharp = it)) }
                     switch("Smooth", "Blends the squares of the radar grid into each other", Icons.Rounded.BlurOn, r.smooth) { copy(radar = r.copy(smooth = it)) }
                     switch("Hide very weak echoes", "Dust, insects and rain that never reaches the ground", Icons.Rounded.FilterAlt, r.hideWeak) { copy(radar = r.copy(hideWeak = it)) }
                     switch("Color scale", "Below the timeline", Icons.Rounded.LegendToggle, r.legend) { copy(radar = r.copy(legend = it)) }

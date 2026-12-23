@@ -47,7 +47,7 @@ class SourcesTest {
     private val tile = MapWindow(7, 30 * 256, 51 * 256, 256, 256)
 
     @Test fun theRightServiceForThePlace() {
-        fun at(lat: Double, lon: Double, zoom: Double = 7.0) = RadarSource.measured(LatLon(lat, lon), zoom, Product.TYPE).name
+        fun at(lat: Double, lon: Double, zoom: Double = 7.0) = RadarSource.measured(LatLon(lat, lon), zoom, Product.TYPE, sharp = false).first().name
         assertEquals("NOAA", at(40.44, -80.0))
         assertEquals("NOAA", at(61.2, -149.9))
         assertEquals("NOAA", at(21.3, -157.8))

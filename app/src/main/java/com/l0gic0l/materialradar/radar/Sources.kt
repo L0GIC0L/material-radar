@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -36,6 +37,9 @@ interface RadarSource {
     /** Windows start and end at multiples of this many pixels. */
     val grid: Int get() = 64
 
+    /** What it shows, however finely: until its own picture is there, one of the same subject does. */
+    val subject: RadarSource get() = this
+
     /** What there is, from the oldest to the newest. */
     suspend fun moments(web: Web): List<Moment>
 
@@ -43,10 +47,12 @@ interface RadarSource {
     suspend fun load(web: Web, moment: Moment, window: MapWindow): Frame?
 
     companion object {
-        /** The best measured radar for what the map shows. */
-        fun measured(center: LatLon, zoom: Double, product: Product): RadarSource {
-            val region = if (zoom < 2.6) null else Mosaic.Region.entries.firstOrNull { center in it }
-            return if (region != null) Mosaic(region, product) else RainViewer()
+        /** The measured radars for what the map shows, the best one first; [now] is the station that is being used. The last one is there for the whole world. */
+        fun measured(center: LatLon, zoom: Double, product: Product, sharp: Boolean, now: Site? = null): List<RadarSource> {
+            val region = (if (zoom < 2.6) null else Mosaic.Region.entries.firstOrNull { center in it }) ?: return listOf(RainViewer())
+            val mosaic = Mosaic(region, product)
+            val stations = if (sharp && zoom >= Closeup.FROM && (product == Product.TYPE || product == Product.REFLECTIVITY)) Sites.close(center, now) else emptyList()
+            return stations.map { Closeup(mosaic, it) } + mosaic + RainViewer()
         }
 
         fun ahead(center: LatLon, zoom: Double, product: Product): RadarSource? =
@@ -104,14 +110,17 @@ class Mosaic(private val region: Region, private val product: Product) : RadarSo
 
     override suspend fun moments(web: Web) = timesOf(web.text("${base(layer)}?service=WMS&version=1.1.1&request=GetCapabilities", RadarSource.NEWS), layer)
 
-    override suspend fun load(web: Web, moment: Moment, window: MapWindow): Frame? = coroutineScope {
+    override suspend fun load(web: Web, moment: Moment, window: MapWindow): Frame? = load(web, moment.key, window, 1) { it }
+
+    /** The picture called [key] with a pixel for each [times] of the [window] each way, and what [refine] makes of it for all of them. */
+    internal suspend fun load(web: Web, key: String, window: MapWindow, times: Int, refine: suspend (ByteArray) -> ByteArray): Frame? = coroutineScope {
         val type = async {
             if (product != Product.TYPE) return@async null
             // Without knowing where it snows there is still a radar.
-            try { map(web, base("${region.id}_pcpn_typ"), "${region.id}_pcpn_typ", window, moment.key, shrink = 2) } catch (e: IOException) { null }
+            try { map(web, base("${region.id}_pcpn_typ"), "${region.id}_pcpn_typ", window, key, shrink = 2 * times) } catch (e: IOException) { null }
         }
-        val p = map(web, base(layer), layer, window, moment.key) ?: return@coroutineScope null.also { type.cancel() }
-        val data = (if (product == Product.TOPS) Keys.tops else Keys.noaa).read(p.argb)
+        val p = map(web, base(layer), layer, window, key, shrink = times) ?: return@coroutineScope null.also { type.cancel() }
+        val data = refine((if (product == Product.TOPS) Keys.tops else Keys.noaa).read(p.argb))
         if (product != Product.TYPE) return@coroutineScope Frame(data, window, scale)
         val t = type.await()
         val types = if (t == null) ByteArray(1) else Keys.noaaType.read(t.argb)
@@ -250,6 +259,21 @@ class Lightning : RadarSource {
         const val BASE = "https://nowcoast.noaa.gov/geoserver/lightning_detection/wms"
         const val LAYER = "ldn_lightning_strike_density"
     }
+}
+
+/** What [block] has to give, with a second try after a pause; null when that fails as well. */
+internal suspend fun <T : Any> twice(failed: (Exception) -> Unit = {}, block: suspend () -> T?): T? {
+    for (attempt in 0..1) {
+        if (attempt > 0) delay(1500)
+        try {
+            block()?.let { return it }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed(e)
+        }
+    }
+    return null
 }
 
 /** Runs [block] and turns every failure except giving up into null. */

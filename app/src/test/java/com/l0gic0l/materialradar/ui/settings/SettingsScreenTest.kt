@@ -252,6 +252,15 @@ class SettingsScreenTest {
         assertEquals(Corners.EXTRA, prefs.corners)
     }
 
+    @Test fun theStationsCanBeLeftOut() {
+        show(first = "radar")
+        assertTrue(prefs.radar.sharp)
+        tap("Sharper up close")
+        assertFalse(prefs.radar.sharp)
+        tap("Sharper up close")
+        assertTrue(prefs.radar.sharp)
+    }
+
     @Test fun thePreviewFollowsTheUnits() {
         show(first = "units")
         compose.onNodeWithText("71 °F").assertIsDisplayed()

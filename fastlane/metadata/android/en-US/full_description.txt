@@ -12,6 +12,7 @@ Material Radar shows the weather of the next 14 days for as many places as you l
 <b>Radar</b>
 <ul>
 <li>NOAA radar every two minutes for the US, RainViewer for the rest of the world, and a radar forecast up to 18 hours ahead for the lower 48 states.</li>
+<li>Zoomed in, the nearest NEXRAD station adds its detail: 250 meters instead of a kilometer.</li>
 <li>Every NEXRAD station up close, with the wind inside the storm.</li>
 <li>Past storms: two hours of radar from any day since November 2010.</li>
 <li>Warnings, storm tracks, lightning, moving wind, fronts, hurricanes, wildfires, earthquakes and more over the map.</li>

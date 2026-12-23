@@ -38,6 +38,7 @@ foldables and tablets. No ads, no accounts, no tracking, no keys.
 | | |
 | --- | --- |
 | **Pictures** | NOAA's MRMS mosaic every two minutes for the US with Alaska, Hawaii, Puerto Rico and Guam; RainViewer for the rest of the world. Rain and snow, reflectivity, composite or storm tops. |
+| **Up close** | Zoomed in, the nearest NEXRAD station adds what it sees, at 250 meters instead of a kilometer. The mosaic fills in whatever the station misses. |
 | **Loop** | 30 minutes to 2 hours back, and up to 18 hours ahead from NOAA's HRRR model. Drag along the timeline to any picture. |
 | **One station** | Every NEXRAD station up close, with the wind inside the storm. |
 | **Past storms** | Two hours of radar from any day since November 2010, with the warnings of the time, and a list of storms to remember. |

@@ -51,6 +51,8 @@ data class RadarPrefs(
     val colors: RadarColors = RadarColors.VIVID,
     /** Percent. */
     val opacity: Int = 85,
+    /** Close up, lays the scans of the nearest station into the mosaic. */
+    val sharp: Boolean = true,
     /** Blends the squares of the radar grid into each other. */
     val smooth: Boolean = true,
     /** Leaves out echoes too weak to be rain. */

@@ -42,8 +42,8 @@ import kotlinx.serialization.Serializable
 
 /** What a radar widget is to show. Pictures that were made for something else are of no use to it. */
 internal data class Scene(val at: LatLon, val zoom: Double, val width: Int, val height: Int, val loop: Boolean, val dark: Boolean, val style: String, private val radar: RadarPrefs, val tones: Tones) {
-    /** An hour in steps of ten minutes; more would be too much for a widget to hold. */
-    val prefs = radar.copy(length = LoopLength.HOUR, step = LoopStep.COARSE, ahead = LookAhead.OFF, satellite = SatelliteKind.OFF, overlays = emptySet(), autoPlay = false, speed = RadarPrefs().speed, legend = true, rotate = false)
+    /** An hour in steps of ten minutes; more would be too much for a widget to hold. In so small a picture the stations add little, for a lot of data. */
+    val prefs = radar.copy(sharp = false, length = LoopLength.HOUR, step = LoopStep.COARSE, ahead = LookAhead.OFF, satellite = SatelliteKind.OFF, overlays = emptySet(), autoPlay = false, speed = RadarPrefs().speed, legend = true, rotate = false)
     val view get() = Viewport(at, zoom, width.toFloat(), height.toFloat())
 
     /** What the map below the radar depends on, and what the whole does, in words that mean the same tomorrow. */

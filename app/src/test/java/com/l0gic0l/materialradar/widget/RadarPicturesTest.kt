@@ -79,6 +79,7 @@ class RadarPicturesTest {
         assertTrue("rain is green, and lets the map shine through", (color shr 8 and 255) > 100 && color ushr 24 in 200..230)
         assertTrue(strip.dark)
         assertEquals("NOAA", strip.credit)
+        assertEquals("in the background no more data is spent than such a small picture needs", 0, web.count("_sr_bref"))
     }
 
     @Test fun onlyTheNewestWhenItIsNotToPlay() = runTest {

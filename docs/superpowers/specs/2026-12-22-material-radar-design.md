@@ -61,8 +61,9 @@ picture's colors into numbers (one byte a pixel), and kept in memory. The frame 
 chosen palette and handed to the map as one picture under the labels. That gives any palette, a value under
 the finger, rain and snow in different colors, and a loop of 60 frames in about 50 MB.
 
-Resolution follows the data: nothing finer than about 600 m is asked for, so a close-up needs few pixels and
-the pictures are reused while panning.
+Resolution follows the data: nothing finer than what a service has is asked for, so a close-up of the mosaic
+needs few pixels and the pictures are reused while panning. Since 1.1.0 the nearest station adds its detail to a
+close-up, see [Sharper radar](2026-12-23-sharper-radar-design.md).
 
 ### Layouts
 

@@ -40,10 +40,16 @@ class FakeRadar(private val now: () -> Long) : Web {
     /** Seconds by which NOAA is behind. */
     var late = 0L
 
+    /** Seconds by which the stations are behind. */
+    var silent = 0L
+
     /** 30 dBZ of rain on NOAA's scale. */
     var noaa = 0xFF0B880F.toInt()
 
-    private fun times(step: Long, count: Int, late: Long = 0) = ((now() - late) / step * step).let { last -> (count - 1 downTo 0).joinToString(",") { Instant.ofEpochSecond(last - it * step).toString().replace("Z", ".000Z") } }
+    /** 36 dBZ, which is what each single station sees. */
+    private val station by lazy { Keys.noaa.colorOf(Scales.dbz(36.0).toInt() and 0xFF) or (0xFF shl 24) }
+
+    private fun times(step: Long, count: Int, late: Long = 0, after: Long = 0) = ((now() - late - after) / step * step + after).let { last -> (count - 1 downTo 0).joinToString(",") { Instant.ofEpochSecond(last - it * step).toString().replace("Z", ".000Z") } }
     private fun layers(vararg names: String, times: String) = names.joinToString("") { "<Layer><Name>$it</Name><Extent name=\"time\" default=\"x\">$times</Extent></Layer>" }
 
     override suspend fun bytes(url: String, maxAge: Int): ByteArray {
@@ -52,7 +58,9 @@ class FakeRadar(private val now: () -> Long) : Web {
         if ("offline" in down) throw IOException()
         fun size(name: String) = Regex("[?&]$name=(\\d+)").find(url)!!.groupValues[1].toInt()
         val text = when {
-            "GetCapabilities" in url && "opengeo" in url -> layers("conus_bref_qcd", "conus_cref_qcd", "conus_neet_v18", "kpbz_sr_bvel", "kpbz_sr_bref", times = times(120, 60, late))
+            "GetCapabilities" in url && "/geoserver/conus/" in url -> layers("conus_bref_qcd", "conus_cref_qcd", "conus_neet_v18", times = times(120, 60, late))
+            // A scan every five minutes, a while after the round ones.
+            "GetCapabilities" in url && "opengeo" in url -> Regex("/geoserver/(\\w+)/").find(url)!!.groupValues[1].let { layers("${it}_sr_bvel", "${it}_sr_bref", times = times(300, 24, silent, after = 80)) }
             "GetCapabilities" in url && "satellite" in url -> layers("goes_longwave_imagery", times = times(300, 78))
             "GetCapabilities" in url && "lightning" in url -> layers("ldn_lightning_strike_density", times = times(900, 16, late = 900))
             "weather-maps.json" in url -> """{"host":"https://tilecache.rainviewer.com","radar":{"past":[${(12 downTo 0).joinToString(",") { ((now() / 600 - it) * 600).let { t -> "{\"time\":$t,\"path\":\"/v2/radar/$t\"}" } }}]}}"""
@@ -63,6 +71,7 @@ class FakeRadar(private val now: () -> Long) : Web {
         synchronized(pictures) { pictures += url }
         return when {
             "pcpn_typ" in url -> png(size("width"), size("height"), 0xFF0450A4.toInt())
+            "_sr_bref" in url -> png(size("width"), size("height"), station)
             "rainviewer" in url -> png(512, 512, 0xFF0088BB.toInt())
             "tile.py" in url -> png(256, 256, 0xFF04E9E7.toInt())
             "satellite" in url -> png(size("width"), size("height"), 0xFFB4B4B4.toInt())
@@ -98,7 +107,11 @@ class RadarEngineTest {
         val colors = mutableMapOf<Layer, Int>()
         var paints = 0
 
+        /** How often the rain was taken off the map. */
+        var blinks = 0
+
         override fun show(layer: Layer, picture: Bitmap?, window: MapWindow?) {
+            if (picture == null && layer == Layer.RADAR && layers[layer] != null) blinks++
             layers[layer] = window
             if (picture != null) { colors[layer] = picture.getPixel(picture.width / 2, picture.height / 2); assertEquals(window!!.width to window.height, picture.width to picture.height) }
             paints++
@@ -205,7 +218,10 @@ class RadarEngineTest {
         assertEquals(s.slots.size, s.loaded.size)
         engine.seek(s.slots.lastIndex)
         wait(1)
-        assertEquals("the forecast is coarser", 6, screen.layers[Layer.RADAR]!!.zoom)
+        assertEquals("the model is coarser than the map, but not its picture", 7, screen.layers[Layer.RADAR]!!.zoom)
+        engine.configure(RadarPrefs(autoPlay = false, ahead = LookAhead.SHORT, smooth = false), Tones(0, 0, 0, dark = true))
+        wait(1)
+        assertEquals("unless someone wants to see its squares", 6, screen.layers[Layer.RADAR]!!.zoom)
 
         web.down += "hrrr"
         engine.look(Viewport(LatLon(33.0, -97.0), 6.0, 300f, 400f))
@@ -310,6 +326,133 @@ class RadarEngineTest {
         assertNull(engine.read(LatLon(0.0, 0.0)))
         // The strip under the timeline: how it was here in each picture.
         assertEquals(13, engine.along(pittsburgh).count { it != 0 })
+    }
+
+    private val still = RadarPrefs(autoPlay = false, ahead = LookAhead.OFF)
+    private fun near(zoom: Double, at: LatLon = pittsburgh) = Viewport(at, zoom, 300f, 400f)
+
+    @Test fun closeUpTheNearestStationShowsMore() = runTest {
+        val engine = engine(zoom = 7.0)
+        wait(8)
+        val s = engine.state.value
+        assertEquals("KPBZ", s.name)
+        assertEquals(listOf("NOAA KPBZ"), s.credits)
+        assertNull(s.problem)
+        assertEquals((0..s.slots.lastIndex).toSet(), s.loaded)
+        assertTrue("${s.slots.size}", s.slots.size in 11..13)
+        assertTrue("at the times of its scans", s.slots.all { it.time % 300 == 80L })
+        assertEquals("what the station says", 36.0, engine.read(pittsburgh)!!.value, 1.0)
+        assertEquals(Kind.RAIN, engine.read(pittsburgh)!!.kind)
+        engine.look(near(9.3))
+        wait(8)
+        assertEquals("a quarter of a kilometer is a pixel of level 10", 10, screen.layers[Layer.RADAR]!!.zoom)
+        assertEquals(36.0, engine.read(pittsburgh)!!.value, 1.0)
+    }
+
+    @Test fun whileTheSharpPicturesLoadTheOthersStay() = runTest {
+        val engine = engine()
+        wait(6)
+        engine.seek(5)
+        wait(1)
+        val time = engine.state.value.slot!!.time
+        engine.look(near(7.2))
+        repeat(100) {
+            advanceTimeBy(100)
+            runCurrent()
+            assertTrue("after ${it * 100} ms", screen.layers[Layer.RADAR] != null && engine.read(pittsburgh) != null)
+        }
+        assertEquals(0, screen.blinks)
+        assertEquals("KPBZ", engine.state.value.name)
+        assertEquals("the same place on the timeline", time.toDouble(), engine.state.value.slot!!.time.toDouble(), 150.0)
+        assertEquals(36.0, engine.read(pittsburgh)!!.value, 1.0)
+        // And back out again.
+        engine.look(near(6.0))
+        repeat(100) { advanceTimeBy(100); runCurrent(); assertTrue(engine.read(pittsburgh) != null) }
+        assertEquals(0, screen.blinks)
+        assertEquals("NOAA", engine.state.value.name)
+        assertEquals(30.0, engine.read(pittsburgh)!!.value, 1.0)
+    }
+
+    @Test fun theLoopGoesOnPlayingWhileItGetsSharper() = runTest {
+        val engine = engine(RadarPrefs(autoPlay = true, ahead = LookAhead.OFF))
+        wait(6)
+        engine.look(near(7.2))
+        val seen = mutableSetOf<Int>()
+        repeat(80) { advanceTimeBy(100); runCurrent(); seen += engine.state.value.index }
+        assertTrue(engine.state.value.playing)
+        assertTrue("$seen", seen.size >= 11)
+        assertEquals(0, screen.blinks)
+    }
+
+    @Test fun aNewPictureReplacesTheLastWithoutABlink() = runTest {
+        val engine = engine()
+        wait(6)
+        val newest = engine.state.value.slot!!.time
+        repeat(300) { advanceTimeBy(1000); runCurrent() }
+        assertTrue(engine.state.value.slot!!.time > newest)
+        assertEquals(0, screen.blinks)
+    }
+
+    /** While it loads, a neighbor may stand in. In the end an echo from another time would be wrong. */
+    @Test fun whatIsMissingInTheEndIsNotReplaced() = runTest {
+        val engine = engine()
+        web.down += Instant.ofEpochSecond(start / 300 * 300 - 1800).toString().removeSuffix("Z")
+        wait(12)
+        val missing = (0..12).single { it !in engine.state.value.loaded }
+        engine.seek(missing)
+        wait(1)
+        assertNull(engine.read(pittsburgh))
+        assertNull(screen.layers[Layer.RADAR])
+        engine.play()
+        val seen = mutableSetOf<Int>()
+        repeat(60) { advanceTimeBy(100); runCurrent(); seen += engine.state.value.index }
+        assertEquals((0..12).toSet() - missing, seen - missing)
+        assertFalse("it is skipped from then on", (0 until 60).any { advanceTimeBy(100); runCurrent(); engine.state.value.index == missing })
+    }
+
+    @Test fun aSilentStationIsPassedOver() = runTest {
+        val engine = engine(zoom = 7.0)
+        web.silent = 3600
+        wait(8)
+        assertEquals("NOAA", engine.state.value.name)
+        assertEquals(30.0, engine.read(pittsburgh)!!.value, 1.0)
+        val before = web.pictures.size
+        engine.look(Viewport(LatLon(40.46, -80.02), 7.0, 300f, 400f))
+        wait(4)
+        assertEquals("a small step does not load it all again", before, web.pictures.size)
+    }
+
+    @Test fun withoutTheStationsTheMosaicIsLeft() = runTest {
+        val engine = engine(zoom = 7.0)
+        web.down += "/kpbz/"
+        wait(8)
+        assertEquals("NOAA", engine.state.value.name)
+        assertNull(engine.state.value.problem)
+        web.down += "opengeo"
+        engine.look(near(7.0, LatLon(33.0, -97.0)))
+        wait(12)
+        assertEquals("RainViewer", engine.state.value.name)
+    }
+
+    @Test fun theNextStationTakesOver() = runTest {
+        val engine = engine(zoom = 7.0)
+        wait(8)
+        engine.look(near(7.0, LatLon(39.0, -77.5)))
+        wait(8)
+        assertEquals("KLWX", engine.state.value.name)
+        assertEquals((0..engine.state.value.slots.lastIndex).toSet(), engine.state.value.loaded)
+        assertEquals(36.0, engine.read(LatLon(39.0, -77.5))!!.value, 1.0)
+    }
+
+    @Test fun sharperIsAChoice() = runTest {
+        val engine = engine(still.copy(sharp = false), zoom = 7.0)
+        wait(8)
+        assertEquals("NOAA", engine.state.value.name)
+        assertEquals(0, web.count("_sr_bref"))
+        engine.configure(still, Tones(0, 0, 0, dark = true))
+        wait(8)
+        assertEquals("KPBZ", engine.state.value.name)
+        assertTrue(web.count("kpbz_sr_bref") in 11..13)
     }
 
     @Test fun oneStationWithItsWind() = runTest {

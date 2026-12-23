@@ -94,6 +94,19 @@ class ColorKeyTest {
         assertEquals(0, Keys.velocity.read(0xFFFE00FE.toInt()).toInt())
     }
 
+    /** The type comes with a pixel for eight of the strength each way; its squares would show in the snow line. */
+    @Test fun theSnowLineHasNoSteps() {
+        val rain = ByteArray(64 * 64) { Scales.dbz(30.0) }
+        val types = ByteArray(8 * 8) { i -> if (i % 8 + i / 8 < 8) TypeMap.SNOW else TypeMap.RAIN }
+        val merged = TypeMap.merge(rain, 64, 64, types, 8, 8)
+        fun snow(x: Int, y: Int) = Scales.kindAt(merged[y * 64 + x].toInt() and 0xFF) == Kind.SNOW
+        val line = (0 until 64).map { y -> (0 until 64).count { snow(it, y) }.also { n -> assertTrue("one line in row $y", (0 until n).all { snow(it, y) }) } }
+        val middle = line.subList(12, 52)
+        assertTrue("$middle", middle.zipWithNext().all { (a, b) -> a - b in 0..3 })
+        for ((i, n) in middle.withIndex()) assertEquals("row ${i + 12}", 68.0 - (i + 12), n.toDouble(), 3.0)
+        assertTrue("the strength is as it was", merged.all { Scales.typedDbzAt(it.toInt() and 0xFF) == 30.0 })
+    }
+
     @Test fun rainAndSnowAreMergedWithTheStrength() {
         // Four pixels of 20 dBZ; the type picture is half as fine and says snow on the left, nothing on the right.
         val twenty = Scales.dbz(20.0)
