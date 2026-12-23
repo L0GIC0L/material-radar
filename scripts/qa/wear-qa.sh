@@ -60,8 +60,10 @@ crown() {
   log "turned the crown by $1"
   sleep 2
 }
-# A finger that comes from the left edge, which is how one goes back on a watch.
-swipe_back() { adb shell input swipe 1 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 300; sleep 2; }
+# A finger that comes from the left edge, which is how one goes back on a watch. It takes its time: this waits for the app
+# after each movement, and the page behind may need a quarter of a second to appear on an emulator. A quicker swipe
+# would be over by then, less than half way across, where a real finger is felt all the way.
+swipe_back() { adb shell input swipe 1 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 1000; sleep 2; }
 # Touches the keys for $1 one after the other. They lie in the same places on every round watch, here in thousandths.
 touch_keys() {
   local rows=(qwertyuiop asdfghjkl zxcvbnm) x=(85 96 180) step=(92 101 107) y=(432 581 730) taps="" i r key before
@@ -171,7 +173,7 @@ expect "Radar pictures" && sleep 6 && shot 19-radar-light
 swipe_back
 # The list behind is where it was left.
 to_top
-weather_shown && shot 20-left-by-swipe
+expect "High " --contains && shot 20-left-by-swipe
 
 # ---- Settings ----------------------------------------------------------------------------------------------
 scroll_to "Settings" && tap "Settings" && expect "Temperature" && shot 21-settings
@@ -220,12 +222,12 @@ adb shell dumpsys activity services "$PKG" >"$OUT/services.txt"
 app_log
 adb shell am force-stop "$PKG"
 start
-weather_shown && shot 50-second-start
+expect "High " --contains && shot 50-second-start
 # Without a connection, what was loaded stays.
 adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable; sleep 3
 adb shell am force-stop "$PKG"
 start
-weather_shown && shot 51-offline
+expect "High " --contains && shot 51-offline
 open_at true; sleep 5; picture 52-offline-radar
 adb shell cmd connectivity airplane-mode disable; adb shell svc wifi enable; adb shell svc data enable
 

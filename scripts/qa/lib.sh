@@ -107,7 +107,7 @@ weather() {
   done
   picture "fail-$FAILS"
   # Nothing after this could succeed.
-  log "FAIL: there is no weather to be had"
+  log "FAIL: there is no weather to be had; to this machine the service says: $(curl -sS --max-time 20 "https://api.open-meteo.com/v1/forecast?latitude=40.44&longitude=-80&current=temperature_2m" 2>&1 | cut -c 1-300)"
   exit 1
 }
 
