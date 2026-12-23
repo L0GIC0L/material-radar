@@ -1,5 +1,8 @@
 package com.l0gic0l.materialradar.ui
 
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
@@ -33,6 +36,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.applyCanvas
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.Lifecycle
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.l0gic0l.materialradar.Fixtures
@@ -43,6 +48,7 @@ import com.l0gic0l.materialradar.map.MapHost
 import com.l0gic0l.materialradar.map.MapState
 import com.l0gic0l.materialradar.ui.adaptive.Fold
 import com.l0gic0l.materialradar.data.ThemeMode
+import java.io.File
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -52,6 +58,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -282,6 +289,26 @@ class UnfoldedTest : InShell() {
             compose.onRoot().performTouchInput { click(Offset(pane.left - 60, pane.height * down)) }
             compose.waitForIdle()
             assertNull(app.radar.tapped)
+        }
+    }
+
+    /** What the pane does not show of the map is red here. */
+    @Config(qualifiers = "w852dp-h883dp-xhdpi")
+    @Test fun whatIsSharedIsWhatThePaneShows() {
+        start()
+        radarReady()
+        val map = sizes.last()
+        for (page in listOf("Weather", "Radar")) {
+            go(page)
+            val seen = compose.onNodeWithTag("pane").fetchSemanticsNode().size
+            val left = (map.width - seen.width) / 2f
+            compose.runOnIdle { app.radar.map.picture = { createBitmap(map.width, map.height).applyCanvas { drawColor(Color.RED); drawRect(left, 0f, left + seen.width, map.height.toFloat(), Paint().apply { color = Color.GREEN }) } } }
+            compose.onNodeWithContentDescription("Share this picture").performClick()
+            compose.until { shadowOf(compose.activity).nextStartedActivity != null }
+            val sent = BitmapFactory.decodeFile(File(compose.activity.cacheDir, "shared/radar.png").path)
+            assertEquals(page, seen.width, sent.width)
+            assertTrue("a line of text below it", sent.height > map.height)
+            for (x in listOf(0, sent.width - 1)) assertEquals("$page at $x", Color.GREEN, sent.getPixel(x, map.height / 2))
         }
     }
 

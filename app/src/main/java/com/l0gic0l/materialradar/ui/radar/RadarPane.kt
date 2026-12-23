@@ -116,12 +116,13 @@ internal enum class Panel { LAYERS, STATIONS, PAST, TAPPED }
  * half folded like a book, the map keeps to the right of the hinge, and with [desk] the tools lie to the left of it.
  * [framed] makes the map a card that keeps clear of the status bar. Where the pane grows and shrinks, the map behind it
  * is always [steady] wide, and the pane shows its middle: a map that changes its size is a stretched picture of itself
- * until it is drawn anew, and has to load the radar for its new size.
+ * until it is drawn anew, and has to load the radar for its new size. [onShare] gets how many pixels of the map's width
+ * can be seen, or null if that is all of it.
  */
 @Composable
 fun RadarPane(
     app: AppModel, visible: Boolean, modifier: Modifier = Modifier, desk: Boolean = true, framed: Boolean = false, steady: Dp? = null,
-    onForecast: (Place) -> Unit = {}, onLocate: () -> Unit = {}, onCredits: () -> Unit = {}, onShare: (() -> Unit)? = null,
+    onForecast: (Place) -> Unit = {}, onLocate: () -> Unit = {}, onCredits: () -> Unit = {}, onShare: ((seen: Int?) -> Unit)? = null,
 ) {
     val model = app.radar
     val prefs = LocalPrefs.current
@@ -147,7 +148,8 @@ fun RadarPane(
 
     val host = LocalMapHost.current
     val map = remember(host) { movableContentOf { m: Modifier, on: Boolean -> if (host != null) host.Map(model.map, on, m) else Box(m) } }
-    val controls = Controls(app, state, overlays, data.current, panel, ::toggle, ::close, onForecast, onLocate, onCredits, onShare)
+    fun controls(seen: Int?) = Controls(app, state, overlays, data.current, panel, ::toggle, ::close, onForecast, onLocate, onCredits, onShare?.let { { it(seen) } })
+    val controls = controls(null)
     val alone: @Composable (Modifier) -> Unit = { m ->
         Box(m) {
             map(Modifier.fillMaxSize(), visible)
@@ -162,7 +164,7 @@ fun RadarPane(
                 map(Modifier.fillMaxSize(), visible)
                 Wind(app, overlays, visible)
             }
-            Over(controls, maxWidth, maxHeight)
+            Over(controls(constraints.maxWidth), maxWidth, maxHeight)
             KeepInView(model, panel, maxWidth.value, maxHeight.value)
         }
     }

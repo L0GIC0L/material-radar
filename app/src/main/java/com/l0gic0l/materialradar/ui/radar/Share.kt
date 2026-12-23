@@ -29,9 +29,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Hands the picture on the map to whatever app is picked, with its time and its sources below it. Null while there is no map to take it from. */
+/**
+ * Hands the picture on the map to whatever app is picked, with its time and its sources below it: of a map that is wider
+ * than what can be seen of it, the pixels in the middle. Null while there is no map to take it from.
+ */
 @Composable
-internal fun rememberShare(app: AppModel): (() -> Unit)? {
+internal fun rememberShare(app: AppModel): ((seen: Int?) -> Unit)? {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current.density
@@ -40,10 +43,10 @@ internal fun rememberShare(app: AppModel): (() -> Unit)? {
     val scheme = LocalScheme.current
     val take = app.radar.map.picture ?: return null
     return remember(take, density, units, style, scheme) {
-        {
+        { seen ->
             scope.launch {
                 val state = app.radar.engine.state.value
-                val map = take()
+                val map = take()?.let { if (seen == null || seen >= it.width) it else Bitmap.createBitmap(it, (it.width - seen) / 2, 0, seen, it.height) }
                 if (map == null) { app.say("There is no picture yet"); return@launch }
                 val time = state.slot?.time
                 val near = app.weather.state.value.pages.minByOrNull { it.at.distanceTo(app.radar.map.eye.center) }?.takeIf { it.at.distanceTo(app.radar.map.eye.center) < 200_000 }
