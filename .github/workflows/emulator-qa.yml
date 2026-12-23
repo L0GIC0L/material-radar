@@ -1,0 +1,52 @@
+name: Emulator QA
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [pixel_6, pixel_fold]
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      # The build people install, which R8 has shrunk: what breaks there never shows in the debug one.
+      - name: Build release APK
+        run: ./gradlew assembleRelease -PdebugSigned
+
+      # Hardware acceleration for the emulator.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Drive the app with adb
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.phone }}
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash scripts/qa/emulator-qa.sh app/build/outputs/apk/release/app-release.apk qa-output ${{ matrix.phone }}
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: qa-${{ matrix.phone }}
+          path: qa-output

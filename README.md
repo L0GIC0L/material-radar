@@ -1,1 +1,85 @@
-# material-radar
+# Material Radar
+
+Weather and live radar for Android in Material You, written in Kotlin with Jetpack Compose and Material 3
+Expressive. A forecast for the next 14 days, as many places as you like, and a full radar map with storm
+warnings, lightning, wind and a loop you can wind back to any day since 2010. It lays itself out for phones,
+foldables and tablets. No ads, no accounts, no tracking, no keys.
+
+<!-- screenshots -->
+
+**[Download the APK](https://github.com/L0GIC0L/material-radar/releases/latest)** (Android 8.0 or later)
+
+> Material Radar is no replacement for the emergency alerts of your phone. Its warnings can come late, or not at all.
+
+## Weather
+
+- The sky above the forecast is the one outside: sun or moon where they stand, clouds, rain, snow, fog, stars and lightning.
+- The next hours of rain, hour by hour for 24 to 72 hours, and 7, 10 or 14 days, each of which opens up.
+- Wind, humidity, dew point, pressure, visibility and UV; air quality; sunrise, sunset and the moon; what the day is good for.
+- Five forecast models to follow, and a chart of how far they agree.
+- Warnings of the National Weather Service, with what to do.
+- Hide the cards you do not need and put the others in the order you like.
+
+## Radar
+
+| | |
+| --- | --- |
+| **Pictures** | NOAA's MRMS mosaic every two minutes for the US with Alaska, Hawaii, Puerto Rico and Guam; RainViewer for the rest of the world. Rain and snow, reflectivity, composite or storm tops. |
+| **Loop** | 30 minutes to 2 hours back, and up to 18 hours ahead from NOAA's HRRR model. Drag along the timeline to any picture. |
+| **One station** | Every NEXRAD station up close, with the wind inside the storm. |
+| **Past storms** | Two hours of radar from any day since November 2010, with the warnings of the time, and a list of storms to remember. |
+| **On the map** | Warnings and watches, all alerts, storm tracks with arrival times, lightning, wind as moving particles, storm reports, the severe weather outlook, fronts, hurricanes, wildfires, earthquakes, airport temperatures, areas for pilots, radar stations, day and night. |
+| **Looks** | Five map styles, satellite pictures of the clouds, six color scales (one of them safe for color blindness). |
+| **Tap** | Anywhere on the map for the echo, the forecast and everything in force there. |
+
+## In the background
+
+- Updates every 15 minutes to 6 hours, on any connection or on Wi-Fi only.
+- Notifications for weather warnings, for rain about to start and with the day in two sentences, each switched on by itself. Quiet hours let only extreme warnings ring.
+- Two widgets for the home screen in any size: the forecast under its sky, and the radar playing the last hour.
+
+## Look and feel
+
+Colors from the wallpaper or an accent of your own, ready-made looks, light, dark and black, several shapes, corners,
+number and icon styles, springy or calm motion with its own speed, vibration, units, and a backup file. Every
+setting is found with the search. "Reduce motion" and the settings of Android are respected.
+
+On a foldable the forecast and the radar stand side by side. Half open like a laptop, the map stands above the
+hinge and its tools lie below it; held like a book, each half has a page of its own. Folding never loses your place.
+
+## Privacy
+
+The app asks the services below for weather and map pictures, and nobody else for anything. They see the place,
+rounded to about a kilometer, and the part of the map on the screen. Everything else stays on the phone.
+
+## Where the weather comes from
+
+| | |
+| --- | --- |
+| [Open-Meteo](https://open-meteo.com/) | Forecasts, air quality and the search for places (CC BY 4.0) |
+| [National Weather Service](https://www.weather.gov/), [SPC](https://www.spc.noaa.gov/), [WPC](https://www.wpc.ncep.noaa.gov/), [NHC](https://www.nhc.noaa.gov/), [AWC](https://aviationweather.gov/) | Warnings, outlook, fronts, hurricanes, airports |
+| [NOAA MRMS and NEXRAD](https://opengeo.ncep.noaa.gov/), [nowCOAST](https://nowcoast.noaa.gov/) | Radar, satellite pictures and lightning |
+| [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/) | Radar archive, HRRR radar, storm tracks and reports |
+| [RainViewer](https://www.rainviewer.com/) | Radar outside the US |
+| [PacIOOS](https://www.pacioos.hawaii.edu/), [USGS](https://earthquake.usgs.gov/), [NIFC](https://data-nifc.opendata.arcgis.com/) | Wind, earthquakes, wildfires |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [Sentinel-2 cloudless by EOX](https://s2maps.eu/), [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | The maps |
+
+Open-Meteo and RainViewer are free for personal, non-commercial use.
+
+## Building
+
+JDK 21 and the Android SDK (platform 37) are all it takes; there are no keys to set up.
+
+```
+./gradlew testDebugUnitTest lintDebug
+./gradlew assembleRelease -PdebugSigned
+```
+
+The second line leaves an APK that can be installed right away in `app/build/outputs/apk/release/`. Without
+`-PdebugSigned` it is left unsigned, for whoever publishes it. Two workflows run on every pull request: one tests and
+builds, the other drives the app on the emulator of a phone and of a foldable (`scripts/qa/emulator-qa.sh`) and keeps
+the screenshots.
+
+## License
+
+[GNU General Public License 3](LICENSE)
