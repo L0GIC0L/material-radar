@@ -74,6 +74,11 @@ The radar waits for no other service. Its own pictures come first; the forecast,
 as soon as their services answer, and what is known of them holds while a service is silent. Whatever failed is asked
 for again after 10 seconds, then less and less, up to once a minute.
 
+What only goes along with an overlay can fail alone: warnings are there without the watches, a hurricane without its
+track. It is asked for again just as soon, and until then what was said of it within the last hour holds. The service of
+the warnings can take seconds to accept a connection, so the watches come after them over the same one. Looking back, the
+warnings of all two hours are fetched at once, a quarter of an hour at a time; the loop would be past them before they came.
+
 ### Layouts
 
 | Window | Layout |

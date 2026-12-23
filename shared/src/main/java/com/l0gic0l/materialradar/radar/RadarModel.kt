@@ -88,9 +88,10 @@ class RadarModel(
         val first = weather.state.value.current?.id
         scope.launch { weather.state.map { it.current?.id }.distinctUntilChanged().dropWhile { it == first }.collect { id -> if (id != tapped?.name?.id) weather.state.value.current?.let(::go) } }
         scope.launch { weather.state.map { Triple(it.here, it.places, it.current) }.distinctUntilChanged().collectLatest { pin(); setup?.let(::overlays) } }
-        // Looking back, the warnings are those of the time on the timeline, in steps of a quarter of an hour.
+        // Looking back, the warnings are those of the time on the timeline.
         scope.launch {
-            engine.state.map { s -> (s.mode as? Mode.Past)?.let { m -> (s.slot?.time?.takeIf { it in m.from.epochSecond - 900..m.from.epochSecond + 4 * 3600 } ?: m.from.epochSecond).let { t -> Instant.ofEpochSecond(t / 900 * 900) } } }.distinctUntilChanged().collectLatest { feed.show(it) }
+            engine.state.map { s -> (s.mode as? Mode.Past)?.let { m -> m.from to (s.slot?.time?.takeIf { it in m.from.epochSecond - 900..m.from.epochSecond + 4 * 3600 }?.let(Instant::ofEpochSecond) ?: m.from) } }
+                .distinctUntilChanged().collect { feed.show(it?.first, it?.second) }
         }
     }
 

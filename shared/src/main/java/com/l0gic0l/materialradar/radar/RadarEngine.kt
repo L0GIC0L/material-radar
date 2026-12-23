@@ -50,7 +50,12 @@ interface Screen {
 sealed interface Mode {
     data object Live : Mode
     data class Site(val id: String, val velocity: Boolean) : Mode
-    data class Past(val from: Instant) : Mode
+    data class Past(val from: Instant) : Mode {
+        companion object {
+            /** How much of it is shown. */
+            const val MINUTES = 120
+        }
+    }
 }
 
 /** A painted picture of the loop that belongs to whoever asked for it. */
@@ -443,7 +448,7 @@ class RadarEngine(
         val (source, moments) = when (mode) {
             Mode.Live -> live(choice)
             is Mode.Site -> Station(mode.id, mode.velocity).let { it to it.moments(web) }
-            is Mode.Past -> Archive(mode.from, PAST_MINUTES).let { it to it.moments(web) }
+            is Mode.Past -> Archive(mode.from, Mode.Past.MINUTES).let { it to it.moments(web) }
         }
         if (moments.isEmpty()) throw WebError(404)
         return Measured(choice.firstOrNull(), source, moments)
@@ -682,7 +687,6 @@ class RadarEngine(
 
         /** Seconds without a new picture after which a service counts as down. */
         const val ASLEEP = 2700L
-        const val PAST_MINUTES = 120
 
         /** Milliseconds from one picture to the next when it is not the loop that moves. */
         const val LANDING = 200

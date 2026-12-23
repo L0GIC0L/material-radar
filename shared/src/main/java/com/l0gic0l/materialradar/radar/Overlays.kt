@@ -18,6 +18,7 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 import kotlin.math.atan
 import kotlin.math.cos
@@ -25,7 +26,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tan
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -72,6 +75,9 @@ data class Cell(val at: LatLon, val radar: String, val id: String, val heading: 
     }
 }
 
+/** An overlay as far as it could be loaded. If it is not [whole], something that goes along with it is missing or older than it should be. */
+class Loaded(val marks: List<Mark>, val whole: Boolean)
+
 /** Reads what the services say about storms, fronts, quakes and so on, and turns it into marks for the map. */
 object Overlays {
     /** Seconds after which it is worth asking again. */
@@ -90,47 +96,64 @@ object Overlays {
     /** Below this zoom there would be too many. */
     const val STATIONS_FROM = 4.5
 
-    /** The marks of one overlay. [past] is the time looked back at, for which only some have anything. */
-    suspend fun load(web: Web, overlay: Overlay, view: Viewport, words: Wording, past: Instant?, home: Pair<String, LatLon>?): List<Mark> = coroutineScope {
-        val age = period(overlay).toInt() - 5
-        fun ask(url: String) = async { web.text(url, age) }
-        when (overlay) {
+    /**
+     * The marks of one overlay. [past] is the time looked back at, for which only some have anything. [said] is what came the last
+     * times with things that only go along with an overlay: while their services are silent, it holds for an hour.
+     */
+    suspend fun load(
+        web: Web, overlay: Overlay, view: Viewport, words: Wording, past: Instant?, home: Pair<String, LatLon>?,
+        said: MutableMap<String, Pair<Instant, String>> = ConcurrentHashMap(),
+    ): Loaded = coroutineScope {
+        // Reports still come in for a day or two. After that nothing changes any more.
+        val age = if (past != null && past < words.now.minusSeconds(2 * 86_400)) RadarSource.KEEP else period(overlay).toInt() - 5
+        var whole = true
+        suspend fun ask(url: String) = web.text(url, age)
+
+        // Something that only goes along with the overlay, if it comes within [limit] ms. It must not throw: that would take the
+        // others in this scope down with it, no matter who catches it where it is waited for.
+        fun aside(url: String, limit: Long = Long.MAX_VALUE, read: (String) -> List<Mark>) = async {
+            val text = withTimeoutOrNull(limit) { orNull { ask(url) } }
+            if (text == null) whole = false else said[url] = words.now to text
+            (text ?: said[url]?.takeIf { it.first > words.now.minusSeconds(3600) }?.second)?.let { orNull { read(it) } }.orEmpty()
+        }
+        val marks = when (overlay) {
             Overlay.WARNINGS -> {
                 // Looking back, the service is asked for what was in force then, by each door in its own way.
-                val watches = ask("$IEM/json/spcwatch.py" + past?.let { "?ts=" + TWELVE_DIGITS.format(it.atOffset(ZoneOffset.UTC)) }.orEmpty())
-                val warnings = ask("$IEM/geojson/sbw.geojson" + past?.let { "?ts=$it" }.orEmpty())
-                val said = if (past == null) words else words.copy(now = past)
-                orNull { watches(watches.await(), said) }.orEmpty() + warnings(warnings.await(), said)
+                val then = if (past == null) words else words.copy(now = past)
+                val warnings = warnings(ask("$IEM/geojson/sbw.geojson" + past?.let { "?ts=$it" }.orEmpty()), then)
+                // A new connection can take this service seconds, so the watches come over the same one, and may not hold up the warnings for long.
+                aside("$IEM/json/spcwatch.py" + past?.let { "?ts=" + TWELVE_DIGITS.format(it.atOffset(ZoneOffset.UTC)) }.orEmpty(), limit = 3_000) { watches(it, then) }.await() + warnings
             }
             Overlay.REPORTS ->
-                if (past == null) reports(ask("$IEM/geojson/lsr.php?hours=24").await(), words)
-                else reports(ask("$IEM/geojson/lsr.geojson?sts=${past.minusSeconds(3600)}&ets=${past.plusSeconds(3 * 3600)}").await(), words)
+                if (past == null) reports(ask("$IEM/geojson/lsr.php?hours=24"), words)
+                else reports(ask("$IEM/geojson/lsr.geojson?sts=${past.minusSeconds(3600)}&ets=${past.plusSeconds(3 * 3600)}"), words)
             Overlay.SITES -> Sites.all.map { Mark(Shape.POINT, listOf(listOf(it.at)), 0xFF4FC3F7.toInt(), it.name, "Radar station ${it.id}", label = it.id, icon = Sign.RADAR) }
             else -> if (past != null) emptyList() else when (overlay) {
-                Overlay.CELLS -> cells(ask("$IEM/geojson/nexrad_attr.geojson").await()).filter { words.now.epochSecond - it.time < 1800 && it.dbz >= 40 }.flatMap { storm(it, home, words) }
-                Overlay.OUTLOOK -> outlook(ask("https://www.spc.noaa.gov/products/outlook/day1otlk_cat.nolyr.geojson").await(), words)
-                Overlay.FRONTS -> fronts(ask("https://www.wpc.ncep.noaa.gov/discussions/codsus_hr").await(), words)
-                Overlay.QUAKES -> quakes(ask("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson").await(), words)
-                Overlay.FIRES -> fires(ask("$FIRES/query?where=IncidentTypeCategory%3D%27WF%27&outFields=IncidentName,IncidentSize,PercentContained,POOState,IncidentTypeCategory,FireDiscoveryDateTime&f=geojson").await(), words)
+                Overlay.CELLS -> cells(ask("$IEM/geojson/nexrad_attr.geojson")).filter { words.now.epochSecond - it.time < 1800 && it.dbz >= 40 }.flatMap { storm(it, home, words) }
+                Overlay.OUTLOOK -> outlook(ask("https://www.spc.noaa.gov/products/outlook/day1otlk_cat.nolyr.geojson"), words)
+                Overlay.FRONTS -> fronts(ask("https://www.wpc.ncep.noaa.gov/discussions/codsus_hr"), words)
+                Overlay.QUAKES -> quakes(ask("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson"), words)
+                Overlay.FIRES -> fires(ask("$FIRES/query?where=IncidentTypeCategory%3D%27WF%27&outFields=IncidentName,IncidentSize,PercentContained,POOState,IncidentTypeCategory,FireDiscoveryDateTime&f=geojson"), words)
                 Overlay.AVIATION -> {
-                    val airmets = ask("https://aviationweather.gov/api/data/gairmet?format=geojson")
-                    sigmets(ask("https://aviationweather.gov/api/data/airsigmet?format=geojson").await(), words).let { s -> orNull { airmets(airmets.await(), words) }.orEmpty() + s }
+                    val airmets = aside("https://aviationweather.gov/api/data/gairmet?format=geojson") { airmets(it, words) }
+                    sigmets(ask("https://aviationweather.gov/api/data/airsigmet?format=geojson"), words).let { airmets.await() + it }
                 }
                 Overlay.STATIONS -> if (view.zoom < STATIONS_FROM) emptyList() else {
                     val w = MapWindow.around(view, 0..22, 256)
-                    stations(ask("https://aviationweather.gov/api/data/metar?bbox=${tenth(w.south)},${tenth(w.west)},${tenth(w.north)},${tenth(w.east)}&format=json").await(), words)
+                    stations(ask("https://aviationweather.gov/api/data/metar?bbox=${tenth(w.south)},${tenth(w.west)},${tenth(w.north)},${tenth(w.east)}&format=json"), words)
                 }
                 Overlay.TROPICAL -> {
-                    fun layer(id: Int) = ask("$NHC/$id/query?where=1%3D1&outFields=*&f=geojson")
-                    val storms = storms(ask("https://www.nhc.noaa.gov/CurrentStorms.json").await(), words)
-                    val areas = layer(3)
-                    val parts = if (storms.isEmpty()) emptyList() else listOf(layer(7) to ::cone, layer(6) to ::track, layer(8) to ::coast, layer(5) to { t: String -> trackPoints(t, words) })
-                    orNull { breeding(areas.await()) }.orEmpty() + parts.flatMap { (text, read) -> orNull { read(text.await()) }.orEmpty() } + storms
+                    fun layer(id: Int, read: (String) -> List<Mark>) = aside("$NHC/$id/query?where=1%3D1&outFields=*&f=geojson", read = read)
+                    val areas = layer(3, ::breeding)
+                    val storms = storms(ask("https://www.nhc.noaa.gov/CurrentStorms.json"), words)
+                    val parts = if (storms.isEmpty()) emptyList() else listOf(layer(7, ::cone), layer(6, ::track), layer(8, ::coast), layer(5) { trackPoints(it, words) })
+                    (listOf(areas) + parts).awaitAll().flatten() + storms
                 }
                 Overlay.NIGHT -> night(words.now)
                 else -> emptyList()
             }
         }
+        Loaded(marks, whole)
     }
 
     // ---- Warnings ----------------------------------------------------------------------------------------
