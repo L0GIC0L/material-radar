@@ -78,19 +78,25 @@ touch_keys() {
   adb shell "$taps"
 }
 # Writes $1 on the system's page for that and sends it with the arrow at the upper right. The keyboard cannot be read
-# from outside, but where the system goes afterwards can. Not every version takes what adb writes, nor the Enter key.
+# from outside, but where the system goes afterwards can, and what the app was given: the title of the page is that. A
+# slow emulator still builds the keyboard while the first letters are touched, and loses them. Not every version takes
+# what adb writes, nor the Enter key.
 write() {
   local way xy
   # Otherwise it asks for this when it is opened for the first time, each version in its own way.
   adb shell pm grant com.google.android.inputmethod.latin android.permission.READ_CONTACTS
-  for way in finger adb; do
+  for way in finger finger-again adb; do
     dump; xy=$(find_node "Keyboard" --contains) && adb shell input tap $xy && sleep 3
-    if [ "$way" = finger ]; then touch_keys "$1"; else adb shell input text "$1"; fi
+    if [ "$way" = adb ]; then adb shell input text "$1"; else touch_keys "$1"; fi
     sleep 2; picture "08-written-by-$way"
     adb shell input tap $((W * 83 / 100)) $((H * 29 / 100)); sleep 3
     case $(in_front) in *inputmethod*) log "the arrow does not send it"; adb shell input keyevent KEYCODE_ENTER; sleep 3 ;; esac
-    case $(in_front) in "$PKG"/*) log "written by $way"; return 0 ;; esac
-    log "in front of the app: $(in_front)"
+    case $(in_front) in
+      "$PKG"/*)
+        dump; find_node "$1" >/dev/null && { log "written by $way"; return 0; }
+        log "the keyboard lost letters"; scroll_to "Another name"; tap "Another name"; sleep 3 ;;
+      *) log "in front of the app: $(in_front)" ;;
+    esac
   done
 }
 # Whether the screen looks different in two pictures.
