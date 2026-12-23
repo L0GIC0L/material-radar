@@ -1,6 +1,8 @@
 package com.l0gic0l.materialradar.radar
 
+import android.os.SystemClock
 import kotlin.math.ceil
+import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
 
 /** How the loop plays: from picture to picture in time with what they show, with a rest where one wants to look, and from the last one back to the first. */
@@ -59,40 +61,56 @@ internal class Playhead {
     }
 }
 
-/** Beats thirty times a second. Whoever is not ready for one gets the next. */
-internal class Beat(private val uptime: () -> Long) {
-    private val start = uptime()
+/** The frames of a display, and the clock they come by, in milliseconds. */
+interface Frames {
+    val now: Double
 
-    /** When the last beat was, or will be. */
-    private var due = 0.0
-    private var waited = 0.0
+    /** Waits for the next one, and says when it is. */
+    suspend fun next(): Double
 
-    /** At least as late as was waited for. */
-    private val now get() = maxOf(waited, (uptime() - start).toDouble())
+    object OfThisDevice : Frames {
+        override val now get() = SystemClock.uptimeMillis().toDouble()
+        override suspend fun next() = awaitFrame() / 1e6
+    }
+}
+
+/**
+ * Beats thirty times a second, always together with a frame of the display: by any other clock some pictures would be
+ * seen for longer than others. Whoever is not ready for a beat gets the next one.
+ */
+internal class Beat(private val display: Frames) {
+    /** When the last beat was to be, or when the next one is. */
+    private var due = display.now
+
+    /** The frame that the last beat came with. */
+    private var seen = due
 
     /** Goes on to the next beat that can be kept, and says how many milliseconds after the last one that is. */
     fun next(): Double {
-        val late = now - due
+        val late = display.now - seen
         // After a long break it goes on where it was, and not somewhere else.
-        if (late > BREAK) due = now
-        val step = if (late > BREAK) TICK else maxOf(1.0, ceil(late / TICK)) * TICK
-        due += step
-        return step
+        if (late > BREAK) { due = display.now + TICK; return TICK }
+        val last = due
+        due = seen + maxOf(1.0, ceil(late / TICK)) * TICK
+        return due - last
     }
 
     suspend fun wait() {
-        val ms = ceil(due - now).toLong()
-        if (ms > 0) delay(ms)
-        waited = maxOf(waited, due)
+        // Nobody needs to get up for the frames before.
+        (due - display.now - TICK / 2).toLong().let { if (it > 0) delay(it) }
+        do seen = display.next() while (seen < due - EARLY)
     }
 
     suspend fun rest(ms: Long) {
-        due = maxOf(due, now) + ms
+        due = maxOf(due, seen) + ms
         wait()
     }
 
     private companion object {
         const val TICK = 1000.0 / 30
         const val BREAK = 300
+
+        /** So many milliseconds before its time a frame will do. */
+        const val EARLY = 3
     }
 }

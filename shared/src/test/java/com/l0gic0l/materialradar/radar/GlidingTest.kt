@@ -65,7 +65,7 @@ class GlidingTest {
         val clock = { start + testScheduler.currentTime / 1000 }
         web = FakeRadar(clock).also { it.storm = start }
         val film = Film(this, slow)
-        val engine = RadarEngine(web, backgroundScope, StandardTestDispatcher(testScheduler), uptime = { testScheduler.currentTime }, clock = clock)
+        val engine = RadarEngine(web, backgroundScope, StandardTestDispatcher(testScheduler), display = FakeDisplay({ testScheduler.currentTime }), clock = clock)
         film.engine = engine
         engine.screen = film
         engine.configure(prefs, tones)
@@ -316,6 +316,7 @@ class GlidingTest {
         val (engine, film) = engine(slow = 120)
         pass(12_000)
         toTheStart(engine)
+        until("under way, after the end has faded into the start") { engine.at.value > 0 }
         film.shots.clear()
         val from = testScheduler.currentTime
         until("the end", 10) { engine.state.value.index == engine.state.value.slots.lastIndex }

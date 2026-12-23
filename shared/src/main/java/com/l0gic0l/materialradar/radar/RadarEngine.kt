@@ -1,7 +1,6 @@
 package com.l0gic0l.materialradar.radar
 
 import android.graphics.Bitmap
-import android.os.SystemClock
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LookAhead
 import com.l0gic0l.materialradar.data.Overlay
@@ -93,8 +92,8 @@ class RadarEngine(
     private val compute: CoroutineDispatcher = Dispatchers.Default,
     /** Steps of five minutes that go by in a second, instead of what the settings say. */
     private val pace: Float? = null,
-    /** Milliseconds, to keep time by. */
-    private val uptime: () -> Long = SystemClock::uptimeMillis,
+    /** What the loop plays in step with. */
+    private val display: Frames = Frames.OfThisDevice,
     private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     private val _state = MutableStateFlow(LoopState())
@@ -290,7 +289,7 @@ class RadarEngine(
         resting = false
         name(index)
         player = scope.launch {
-            val beat = Beat(uptime)
+            val beat = Beat(display)
             var gone = beat.next()
             while (gone < way * LANDING) {
                 head.time = from + (to.time - from) * gone / (way * LANDING)
@@ -531,7 +530,7 @@ class RadarEngine(
 
     /** Plays the loop as one movement. */
     private suspend fun glide() {
-        val beat = Beat(uptime)
+        val beat = Beat(display)
         plan?.let { beat.rest(head.rest(stops(it, Layer.RADAR))) }
         while (true) {
             val rest = play(beat.next())

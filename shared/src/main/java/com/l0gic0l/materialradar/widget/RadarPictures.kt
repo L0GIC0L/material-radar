@@ -57,9 +57,9 @@ data class Scene(val at: LatLon, val zoom: Double, val width: Int, val height: I
     val key get() = "$land $loop $dark $prefs $tones"
 }
 
-/** The radar around [place] in the colors of [scheme], with a [pin] on the place if there is one to be drawn. */
-fun sceneOf(place: Place, zoom: Double, width: Int, height: Int, loop: Boolean, radar: RadarPrefs, scheme: ColorScheme, dark: Boolean, pin: Pin?): Scene {
-    val style = BaseMap.json(radar.map, MapColors.of(radar.map, dark, scheme.surface.toArgb(), scheme.onSurface.toArgb(), scheme.primary.toArgb()), listOfNotNull(pin))
+/** The radar around [place] in the colors of [scheme]. The dot on the place has its name, so that no other name is written across it. */
+fun sceneOf(place: Place, zoom: Double, width: Int, height: Int, loop: Boolean, radar: RadarPrefs, scheme: ColorScheme, dark: Boolean): Scene {
+    val style = BaseMap.json(radar.map, MapColors.of(radar.map, dark, scheme.surface.toArgb(), scheme.onSurface.toArgb(), scheme.primary.toArgb()), listOf(Pin(place.at, "place", place.name)))
     return Scene(place.at, zoom, width, height, loop, dark, style, radar, Tones(scheme.primary.toArgb(), scheme.tertiary.toArgb(), scheme.error.toArgb(), dark))
 }
 

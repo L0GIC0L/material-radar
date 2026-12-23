@@ -7,6 +7,8 @@ import com.l0gic0l.materialradar.data.WebError
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.Instant
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlinx.coroutines.delay
 
 /** Every service at once: pictures of a single color in the size asked for, at times that move on with the clock. */
@@ -116,5 +118,18 @@ class FakeRadar(private val now: () -> Long) : Web {
                 ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
             }
         }
+    }
+}
+
+/** A display that takes a frame [hertz] times a second, the first one after [first] milliseconds, where the [time] is that of a test. */
+class FakeDisplay(private val time: () -> Long, hertz: Double = 60.0, private val first: Double = 0.0) : Frames {
+    private val every = 1000 / hertz
+    override val now get() = time().toDouble()
+
+    override suspend fun next(): Double {
+        // The one that is just now is not the next one, even if it is a trillionth of a millisecond away.
+        val at = first + (floor((now - first) / every + 1e-6) + 1) * every
+        delay(ceil(at - now).toLong())
+        return at
     }
 }

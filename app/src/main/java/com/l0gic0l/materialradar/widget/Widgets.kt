@@ -12,7 +12,6 @@ import androidx.glance.appwidget.updateAll
 import com.l0gic0l.materialradar.RadarApp
 import com.l0gic0l.materialradar.data.AppState
 import com.l0gic0l.materialradar.data.WidgetSetup
-import com.l0gic0l.materialradar.map.Pin
 import com.l0gic0l.materialradar.ui.theme.isDark
 import com.l0gic0l.materialradar.ui.theme.schemeOf
 import com.l0gic0l.materialradar.work.Schedule
@@ -55,7 +54,7 @@ internal fun sceneOf(context: Context, state: AppState, number: Int): Scene? {
 internal fun sceneOf(context: Context, state: AppState, setup: WidgetSetup, width: Int, height: Int): Scene? {
     val place = state.placeOf(setup) ?: return null
     val prefs = state.prefs
-    return sceneOf(place, setup.reach.zoom, width, height, setup.loop, prefs.radar, schemeOf(context, prefs, context.night), prefs.isDark(context.night), Pin(place.at, "place", place.name))
+    return sceneOf(place, setup.reach.zoom, width, height, setup.loop, prefs.radar, schemeOf(context, prefs, context.night), prefs.isDark(context.night))
 }
 
 internal val Context.night get() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES

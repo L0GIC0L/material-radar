@@ -57,7 +57,7 @@ class RadarEngineTest {
 
     private fun TestScope.engine(prefs: RadarPrefs = RadarPrefs(autoPlay = false, ahead = LookAhead.OFF), at: LatLon = pittsburgh, zoom: Double = 6.0): RadarEngine {
         web = FakeRadar { start + testScheduler.currentTime / 1000 }
-        return RadarEngine(web, backgroundScope, StandardTestDispatcher(testScheduler)) { start + testScheduler.currentTime / 1000 }.also {
+        return RadarEngine(web, backgroundScope, StandardTestDispatcher(testScheduler), display = FakeDisplay({ testScheduler.currentTime })) { start + testScheduler.currentTime / 1000 }.also {
             it.screen = screen
             it.configure(prefs, Tones(0xFF6750A4.toInt(), 0xFF7D5260.toInt(), 0xFFB3261E.toInt(), dark = true))
             it.look(Viewport(at, zoom, 300f, 400f))
@@ -68,7 +68,7 @@ class RadarEngineTest {
     /** One that nobody looks at. */
     private fun TestScope.resting(): RadarEngine {
         web = FakeRadar { start + testScheduler.currentTime / 1000 }
-        return RadarEngine(web, backgroundScope, StandardTestDispatcher(testScheduler)) { start + testScheduler.currentTime / 1000 }.also {
+        return RadarEngine(web, backgroundScope, StandardTestDispatcher(testScheduler), display = FakeDisplay({ testScheduler.currentTime })) { start + testScheduler.currentTime / 1000 }.also {
             it.screen = screen
             it.configure(RadarPrefs(step = LoopStep.COARSE, ahead = LookAhead.OFF), Tones(0xFF6750A4.toInt(), 0xFF7D5260.toInt(), 0xFFB3261E.toInt(), dark = true))
         }

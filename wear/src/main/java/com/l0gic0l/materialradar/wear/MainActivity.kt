@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.l0gic0l.materialradar.map.LibreMap
 import com.l0gic0l.materialradar.ui.AppModel
+import com.l0gic0l.materialradar.wear.glance.Refresh
 import com.l0gic0l.materialradar.wear.ui.Opening
 import com.l0gic0l.materialradar.wear.ui.WatchShell
 
@@ -22,6 +23,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) opening.value = openingOf(intent)
+        // Before a place is chosen here, there is nothing to fetch for a tile.
+        Refresh.stayReady(this)
         setContent { WatchShell(model, remember { LibreMap(this, keeps = true) }, opening) }
     }
 

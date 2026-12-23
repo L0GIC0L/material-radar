@@ -215,7 +215,7 @@ private const val REACH = 6.2
 internal fun WatchApp.radarScene(place: Place): Scene {
     val prefs = weather.state.value.prefs
     val screen = resources.configuration
-    return sceneOf(place, REACH, screen.screenWidthDp, screen.screenHeightDp, loop = false, prefs.radar, colorsOf(this, prefs), dark = true, pin = null)
+    return sceneOf(place, REACH, screen.screenWidthDp, screen.screenHeightDp, loop = false, prefs.radar, colorsOf(this, prefs), dark = true)
 }
 
 /** The map, the rain on it, and the place in the middle; darker where the words are. */
