@@ -5,7 +5,20 @@ Expressive. A forecast for the next 14 days, as many places as you like, and a f
 warnings, lightning, wind and a loop you can wind back to any day since 2010. It lays itself out for phones,
 foldables and tablets. No ads, no accounts, no tracking, no keys.
 
-<!-- screenshots -->
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="32%" alt="A drizzly night in Baton Rouge: 69 degrees under a dark sky, a tornado watch and the rain of the next hours">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="32%" alt="The radar of a single station in Louisiana with storms, warnings and the timeline of its loop">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="32%" alt="The forecast for two weeks with the chance of rain, the lows and the highs of each day">
+</p>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="32%" alt="The Moore tornado of May 20, 2013 on the radar, with the warnings of the time">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5.jpg" width="32%" alt="The layers of the map: warnings, storm tracks, lightning, wind and more">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6.jpg" width="32%" alt="The forecast as a widget on the home screen">
+</p>
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/sevenInchScreenshots/1.jpg" width="53%" alt="An unfolded phone with the forecast on the left and the radar on the right">
+  <img src="fastlane/metadata/android/en-US/images/sevenInchScreenshots/2.jpg" width="36.8%" alt="A half-folded phone standing like a laptop, with the map above the hinge and its tools below it">
+</p>
 
 **[Download the APK](https://github.com/L0GIC0L/material-radar/releases/latest)** (Android 8.0 or later)
 

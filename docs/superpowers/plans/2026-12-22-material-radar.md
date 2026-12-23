@@ -21,7 +21,7 @@ personal data · American spelling in the app · every network failure keeps the
 - [x] 8. Overlays. *Tests on recorded feeds, including the coded front bulletin.*
 - [x] 9. Places and settings with search, previews, presets and backup.
 - [x] 10. Background refresh, notifications, widgets. *Tests: what is sent when, never twice, quiet hours.*
-- [ ] 11. CI, emulator QA, README, listing, icon, draft PR, APK.
+- [x] 11. CI, emulator QA, README, listing, icon, draft PR, APK.
 
 ## Review focus
 
