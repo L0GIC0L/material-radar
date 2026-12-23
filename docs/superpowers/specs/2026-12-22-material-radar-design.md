@@ -65,6 +65,12 @@ Resolution follows the data: nothing finer than what a service has is asked for,
 needs few pixels and the pictures are reused while panning. Since 1.1.0 the nearest station adds its detail to a
 close-up, see [Sharper radar](2026-12-23-sharper-radar-design.md).
 
+A picture is kept on disk for six hours, so what an address shows must never change. That is why the forecast is asked
+for by the hour its model run started, and not as the latest one, which is another every hour.
+
+The radar waits for no other service. Its own pictures come first; the forecast, the clouds and the lightning join in
+as soon as their services answer, and what is known of them holds while a service is silent.
+
 ### Layouts
 
 | Window | Layout |

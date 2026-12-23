@@ -184,14 +184,19 @@ class Hrrr(private val typed: Boolean) : RadarSource {
 
     override suspend fun moments(web: Web): List<Moment> {
         val run = Instant.parse(StateJson.parseToJsonElement(web.text("https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refd_0000.json", RadarSource.NEWS * 4)).jsonObject.getValue("model_init_utc").jsonPrimitive.content)
-        return (0..1080 step 15).map { Moment(run.epochSecond + it * 60, "%04d".format(Locale.US, it)) }
+        // Pictures are kept for longer than a run is the newest, so each has to say which one it is from.
+        return (0..1080 step 15).map { Moment(run.epochSecond + it * 60, "F%04d-%s".format(Locale.US, it, RUN.format(run.atOffset(ZoneOffset.UTC)))) }
     }
 
     override suspend fun load(web: Web, moment: Moment, window: MapWindow) =
-        tiles(web, window, 256, if (typed) Keys.hrrrType else Keys.iem) { "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::${if (typed) "REFP" else "REFD"}-F${moment.key}-0/${it.zoom}/${it.x}/${it.y}.png" }?.let { Frame(it, window, scale) }
+        tiles(web, window, 256, if (typed) Keys.hrrrType else Keys.iem) { "https://mesonet.agron.iastate.edu/cache/tile.py/1.0.0/hrrr::${if (typed) "REFP" else "REFD"}-${moment.key}/${it.zoom}/${it.x}/${it.y}.png" }?.let { Frame(it, window, scale) }
 
     override fun equals(other: Any?) = other is Hrrr && other.typed == typed
     override fun hashCode() = if (typed) 3 else 2
+
+    private companion object {
+        val RUN: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMddHHmm", Locale.US)
+    }
 }
 
 /** Radar of the lower 48 states at any time since 2010, in steps of five minutes. */

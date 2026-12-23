@@ -27,13 +27,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The pictures on the map, from the bottom to the top. */
 enum class Layer { SATELLITE, RADAR, LIGHTNING }
@@ -112,6 +112,9 @@ class RadarEngine(
     /** Pictures that go with the loop: for each slot the nearest one, if it is within [most] seconds. */
     private class Track(val source: RadarSource, val moments: List<Moment>, val most: Long)
 
+    /** What there is of the radar itself, from the [source] that has it. The [best] one would have it if every service were up. */
+    private class Measured(val best: RadarSource?, val source: RadarSource, val moments: List<Moment>)
+
     /** [measured] is what there is, [best] what there would be if every service were up. */
     private class Plan(val slots: List<Slot>, val best: RadarSource?, val measured: RadarSource, val ahead: RadarSource?, val extras: Map<Layer, Track>) {
         val sources = (listOfNotNull(measured, ahead) + extras.values.map { it.source }).distinct()
@@ -161,6 +164,9 @@ class RadarEngine(
     private val windows = mutableMapOf<RadarSource, MapWindow>()
     private val frames = mutableMapOf<Wanted, Frame>()
 
+    /** What those who add something to the radar have. It holds until they say something else, even if they do not answer for a while. */
+    private val said = mutableMapOf<RadarSource, List<Moment>>()
+
     /** The pictures that could not be had when they were last asked for. */
     private val missing = mutableSetOf<Wanted>()
 
@@ -177,6 +183,9 @@ class RadarEngine(
     /** Whether the loop stays at a picture, also if there is none to be had, and is not on its way between two. */
     private var resting = true
     private var loader: Job? = null
+
+    /** Gets the pictures that nobody waits for. */
+    private var rest: Job? = null
 
     /** Moves the loop, whether it plays or only comes to rest. */
     private var player: Job? = null
@@ -348,12 +357,12 @@ class RadarEngine(
 
     /** The loop as pictures of their own for somewhere without a map, such as a widget: what could be loaded, from the oldest to the newest. */
     suspend fun stills(view: Viewport, newest: Boolean = false): List<Still> = coroutineScope {
-        val plan = plan(view)
-        val source = plan.measured
+        val measured = measured(view)
+        val source = measured.source
         val window = MapWindow.around(view, source.levels, source.grid)
         val colors = shades(source.scale)
         val gate = Semaphore(PARALLEL)
-        plan.slots.filter { !it.ahead }.let { if (newest) it.takeLast(1) else it }.map { slot ->
+        Loop.build(measured.moments, emptyList(), prefs).let { if (newest) it.takeLast(1) else it }.map { slot ->
             async {
                 val frame = gate.withPermit { picture(Wanted(source, slot.moment), window) } ?: return@async null
                 Still(slot.time, withContext(compute) { Canvas().paint(window) { Painter.paint(Painter.sheet(frame, window, prefs.smooth, prefs.hideWeak), colors, it) } }, window, source.credit)
@@ -393,7 +402,7 @@ class RadarEngine(
             delay(wait)
             var again = AGAIN
             while (true) {
-                load()
+                load(this)
                 // A lost connection is often back at once; a service that is down gets more and more time.
                 if (_state.value.problem == null) again = AGAIN
                 delay(if (_state.value.problem == null) NEWS else again)
@@ -402,45 +411,81 @@ class RadarEngine(
         }
     }
 
-    private suspend fun load() {
+    /** Looks for what is new. What the next look does not have to wait for goes on in the [background]. */
+    private suspend fun load(background: CoroutineScope) {
         val view = view ?: return
         _state.update { it.copy(loading = true) }
         lastFailure = null
-        val problem = try {
-            val plan = plan(view)
-            settle(plan, view)
-            fetch(plan)
-            // Whatever has stood in is no longer needed.
-            frames.keys.retainAll(plan.order.toSet())
-            tidy()
-            if (_state.value.let { s -> s.loaded.any { it <= s.newest } }) null else lastFailure?.let(Problem::of)
+        try {
+            coroutineScope {
+                val others = launch { ask(view) }
+                val measured = measured(view)
+                // The radar waits for nobody else; whoever is late joins in later.
+                if (withTimeoutOrNull(GRACE) { others.join() } == null) {
+                    val before = said.toMap()
+                    background.bring(plan(measured, view), view)
+                    others.join()
+                    if (said == before) return@coroutineScope
+                }
+                background.bring(plan(measured, view), view)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Problem.of(e)
+            readAgain { it.copy(loading = false, problem = Problem.of(e)) }
         }
-        readAgain { it.copy(loading = false, problem = problem) }
     }
 
-    /** Asks everyone involved what they have, and lines it up. */
-    private suspend fun plan(view: Viewport): Plan = coroutineScope {
+    /** Asks who measures the rain what they have. */
+    private suspend fun measured(view: Viewport): Measured {
         val mode = _state.value.mode
         val choice = if (mode == Mode.Live) choice(view) else emptyList()
-        val extras = async { if (mode is Mode.Past) emptyMap() else extras(view) }
-        val ahead = async {
-            val source = if (mode == Mode.Live && prefs.ahead != LookAhead.OFF) RadarSource.ahead(view.center, view.zoom, prefs.product) else null
-            source?.let { s -> orNull { s.moments(web) }?.let { s to it } }
-        }
-        val (measured, moments) = when (mode) {
+        val (source, moments) = when (mode) {
             Mode.Live -> live(choice)
             is Mode.Site -> Station(mode.id, mode.velocity).let { it to it.moments(web) }
             is Mode.Past -> Archive(mode.from, PAST_MINUTES).let { it to it.moments(web) }
         }
         if (moments.isEmpty()) throw WebError(404)
+        return Measured(choice.firstOrNull(), source, moments)
+    }
+
+    /** Asks those who add something to the radar. */
+    private suspend fun ask(view: Viewport) = coroutineScope {
+        for (source in listOfNotNull(ahead(view)) + extras(view).values) launch { orNull { source.moments(web) }?.let { said[source] = it } }
+    }
+
+    private fun ahead(view: Viewport): RadarSource? =
+        if (_state.value.mode == Mode.Live && prefs.ahead != LookAhead.OFF) RadarSource.ahead(view.center, view.zoom, prefs.product) else null
+
+    private fun extras(view: Viewport): Map<Layer, RadarSource> = if (_state.value.mode is Mode.Past) emptyMap() else buildMap {
+        if (prefs.satellite != SatelliteKind.OFF) put(Layer.SATELLITE, Satellite.of(prefs.satellite, view.center))
+        if (Overlay.LIGHTNING in prefs.overlays) put(Layer.LIGHTNING, Lightning())
+    }
+
+    /** Lines up what was [measured] with what the others have. */
+    private fun plan(measured: Measured, view: Viewport): Plan {
         // The forecast goes on from a mosaic of the same area; it says nothing about the other half of the world.
-        val next = ahead.await()?.takeIf { measured is Mosaic || view.center in Mosaic.Region.CONUS }
-        val slots = if (mode is Mode.Past) moments.map { Slot(it, false) } else Loop.build(moments, next?.second.orEmpty(), prefs)
-        Plan(slots, choice.firstOrNull(), measured, next?.first, extras.await())
+        val ahead = ahead(view)?.takeIf { it in said && (measured.source is Mosaic || view.center in Mosaic.Region.CONUS) }
+        val slots = if (_state.value.mode is Mode.Past) measured.moments.map { Slot(it, false) } else Loop.build(measured.moments, said[ahead].orEmpty(), prefs)
+        val extras = extras(view).filterValues { it in said }.mapValues { (_, s) -> Track(s, said.getValue(s), when (s.name) { "Lightning" -> 2400; "GOES" -> 1200; else -> 5400 }) }
+        return Plan(slots, measured.best, measured.source, ahead, extras)
+    }
+
+    /** Puts [plan] on the timeline and gets the pictures of the radar. Those of the others follow, and are not waited for. */
+    private suspend fun CoroutineScope.bring(plan: Plan, view: Viewport) {
+        rest?.cancel()
+        settle(plan, view)
+        val (radar, others) = plan.order.partition { it.source == plan.measured }
+        fetch(radar)
+        readAgain { s -> s.copy(problem = if (s.loaded.any { it <= s.newest }) null else lastFailure?.let(Problem::of)) }
+        if (startsPlaying && plan.slots.size > 1) play()
+        rest = launch {
+            fetch(others)
+            // Whatever has stood in is no longer needed.
+            frames.keys.retainAll(plan.order.toSet())
+            tidy()
+            readAgain { it.copy(loading = false) }
+        }
     }
 
     /** The first of the [choice] that has something to show and has not fallen asleep. All but the last build on the same mosaic: when that is down, so are they. */
@@ -450,11 +495,6 @@ class RadarEngine(
             if (moments.isNotEmpty() && clock() - moments.last().time < ASLEEP) return source to moments
         }
         return choice.last().let { it to it.moments(web) }
-    }
-
-    private suspend fun extras(view: Viewport): Map<Layer, Track> = buildMap {
-        if (prefs.satellite != SatelliteKind.OFF) Satellite.of(prefs.satellite, view.center).let { s -> orNull { s.moments(web) }?.let { put(Layer.SATELLITE, Track(s, it, if (s.name == "GOES") 1200 else 5400)) } }
-        if (Overlay.LIGHTNING in prefs.overlays) Lightning().let { s -> orNull { s.moments(web) }?.let { put(Layer.LIGHTNING, Track(s, it, 2400)) } }
     }
 
     /** Puts [new] on the timeline, keeping the place on it. */
@@ -475,7 +515,7 @@ class RadarEngine(
             between -> null
             else -> was.slot!!.time.let { t -> new.slots.indices.minBy { abs(new.slots[it].time - t) } }
         }
-        readAgain { it.copy(slots = new.slots, newest = newest, index = index ?: 0, name = new.measured.name, credits = new.sources.map { s -> s.credit }.distinct(), scale = new.measured.scale) }
+        readAgain { it.copy(loading = true, slots = new.slots, newest = newest, index = index ?: 0, name = new.measured.name, credits = new.sources.map { s -> s.credit }.distinct(), scale = new.measured.scale) }
         if (index != null) head.time = new.slots[index].time.toDouble()
         move(head.time)
         // Whatever was coming to rest is there now.
@@ -500,12 +540,12 @@ class RadarEngine(
         else plan.extras[layer]?.let { t -> t.moments.mapNotNull { m -> frames[Wanted(t.source, m)]?.let { Stop(m.time, it) } } }.orEmpty()
     }
 
-    private suspend fun fetch(plan: Plan) = coroutineScope {
+    /** Gets those of the [wanted] pictures that are not there yet. */
+    private suspend fun fetch(wanted: List<Wanted>) = coroutineScope {
         val gate = Semaphore(PARALLEL)
-        val measured = plan.slots.filter { !it.ahead }.mapTo(mutableSetOf()) { plan.of(Layer.RADAR, it)!! }
-        val jobs = plan.order.associateWith { w ->
+        for (w in wanted) {
             val window = windows.getValue(w.source)
-            if (frames[w]?.window == window) return@associateWith null
+            if (frames[w]?.window == window) continue
             launch {
                 val frame = gate.withPermit { picture(w, window) }
                 if (frame == null) missing += w else { missing -= w; frames[w] = frame }
@@ -513,8 +553,6 @@ class RadarEngine(
                 paints.trySend(Unit)
             }
         }
-        jobs.filterKeys { it in measured }.values.filterNotNull().joinAll()
-        if (startsPlaying && plan.slots.size > 1) play()
     }
 
     /** One picture; a single one missing is no reason to complain. */
@@ -635,6 +673,9 @@ class RadarEngine(
 
         /** The first wait after a failure. */
         const val AGAIN = 10_000L
+
+        /** Milliseconds the others have left to answer once the radar has. */
+        const val GRACE = 1_000L
 
         /** Seconds between two pictures of which one may stand in for the other. */
         const val STAND_IN = 300L

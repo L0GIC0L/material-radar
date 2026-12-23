@@ -7,6 +7,9 @@ import com.l0gic0l.materialradar.data.WebError
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlinx.coroutines.delay
@@ -15,6 +18,9 @@ import kotlinx.coroutines.delay
 class FakeRadar(private val now: () -> Long) : Web {
     val pictures = mutableListOf<String>()
     val down = mutableSetOf<String>()
+
+    /** Milliseconds a service takes for what has this in its address. */
+    val slow = mutableMapOf<String, Long>()
 
     /** Seconds by which NOAA is behind. */
     var late = 0L
@@ -38,10 +44,13 @@ class FakeRadar(private val now: () -> Long) : Web {
     private val station by lazy { Keys.noaa.colorOf(Scales.dbz(36.0).toInt() and 0xFF) or (0xFF shl 24) }
 
     private fun times(step: Long, count: Int, late: Long = 0, after: Long = 0) = ((now() - late - after) / step * step + after).let { last -> (count - 1 downTo 0).joinToString(",") { Instant.ofEpochSecond(last - it * step).toString().replace("Z", ".000Z") } }
+
+    /** When the newest run of the model started: there is one every hour, and it takes an hour. */
+    private val run get() = now() / 3600 * 3600 - 3600
     private fun layers(vararg names: String, times: String) = names.joinToString("") { "<Layer><Name>$it</Name><Extent name=\"time\" default=\"x\">$times</Extent></Layer>" }
 
     override suspend fun bytes(url: String, maxAge: Int): ByteArray {
-        delay(200)
+        delay(slow.entries.firstOrNull { it.key in url }?.value ?: 200)
         if ("offline" in down) throw IOException()
         if (down.any { it in url }) throw WebError(503)
         fun size(name: String) = Regex("[?&]$name=(\\d+)").find(url)!!.groupValues[1].toInt()
@@ -52,7 +61,7 @@ class FakeRadar(private val now: () -> Long) : Web {
             "GetCapabilities" in url && "satellite" in url -> layers("goes_longwave_imagery", times = times(300, 78))
             "GetCapabilities" in url && "lightning" in url -> layers("ldn_lightning_strike_density", times = times(900, 16, late = 900))
             "weather-maps.json" in url -> """{"host":"https://tilecache.rainviewer.com","radar":{"past":[${(12 downTo 0).joinToString(",") { ((now() / 600 - it) * 600).let { t -> "{\"time\":$t,\"path\":\"/v2/radar/$t\"}" } }}]}}"""
-            "refd_0000.json" in url -> """{"model_init_utc": "${Instant.ofEpochSecond(now() / 3600 * 3600 - 3600)}"}"""
+            "refd_0000.json" in url -> """{"model_init_utc": "${Instant.ofEpochSecond(run)}"}"""
             else -> null
         }
         if (text != null) return text.encodeToByteArray()
@@ -71,7 +80,7 @@ class FakeRadar(private val now: () -> Long) : Web {
 
     /** The storm as the picture at [url] has it, if that is one that shows storms. */
     private fun stormy(url: String, over: Long): ByteArray? {
-        val tile = Regex("-F(\\d+)-0/(\\d+)/(\\d+)/(\\d+)").find(url)?.groupValues?.drop(1)?.map { it.toInt() }
+        val tile = Regex("-F(\\d+)-(\\d+)/(\\d+)/(\\d+)/(\\d+)").find(url)?.groupValues?.drop(1)
         val size: Int
         val high: Int
         val west: Double
@@ -81,10 +90,12 @@ class FakeRadar(private val now: () -> Long) : Web {
         if (tile != null) {
             size = 256
             high = 256
-            wide = 1.0 / (1 shl tile[1])
-            west = tile[2] * wide
-            north = tile[3] * wide
-            time = now() / 3600 * 3600 - 3600 + tile[0] * 60
+            wide = 1.0 / (1 shl tile[2].toInt())
+            west = tile[3].toInt() * wide
+            north = tile[4].toInt() * wide
+            // 0 is the newest run, whichever that is when someone asks.
+            val from = if (tile[1] == "0") run else LocalDateTime.parse(tile[1], DateTimeFormatter.ofPattern("yyyyMMddHHmm")).toEpochSecond(ZoneOffset.UTC)
+            time = from + tile[0].toInt() * 60
         } else {
             if ("_qcd" !in url && "satellite" !in url) return null
             fun number(name: String) = Regex("[?&]$name=(\\d+)").find(url)!!.groupValues[1].toInt()

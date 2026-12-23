@@ -86,9 +86,9 @@ class SourcesTest {
 
     @Test fun tilesAreJoined() = runTest {
         val wide = MapWindow(6, 14 * 256, 25 * 256, 512, 256)
-        val frame = Hrrr(typed = true).load(web, Moment(1797980400, "0060"), wide)!!
+        val frame = Hrrr(typed = true).load(web, Moment(1797980400, "F0060-202612222200"), wide)!!
         assertEquals(2, asked.size)
-        assertTrue(asked.any { it.endsWith("hrrr::REFP-F0060-0/6/14/25.png") } && asked.any { it.endsWith("hrrr::REFP-F0060-0/6/15/25.png") })
+        assertTrue(asked.any { it.endsWith("hrrr::REFP-F0060-202612222200/6/14/25.png") } && asked.any { it.endsWith("hrrr::REFP-F0060-202612222200/6/15/25.png") })
         // The same tile twice, side by side.
         assertTrue((0 until 256).all { frame.data[100 * 512 + it] == frame.data[100 * 512 + 256 + it] })
     }
@@ -97,8 +97,8 @@ class SourcesTest {
         val moments = Hrrr(typed = true).moments(web)
         assertEquals(73, moments.size)
         assertEquals(Instant.parse("2026-12-22T22:00:00Z").epochSecond, moments[0].time)
-        assertEquals("0015", moments[1].key)
-        assertEquals("1080", moments.last().key)
+        assertEquals("F0015-202612222200", moments[1].key)
+        assertEquals("F1080-202612222200", moments.last().key)
     }
 
     @Test fun worldwide() = runTest {

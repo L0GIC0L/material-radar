@@ -10,6 +10,7 @@ import com.l0gic0l.materialradar.data.Product
 import com.l0gic0l.materialradar.data.RadarColors
 import com.l0gic0l.materialradar.data.RadarPrefs
 import com.l0gic0l.materialradar.data.SatelliteKind
+import com.l0gic0l.materialradar.data.Web
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,9 +56,17 @@ class RadarEngineTest {
     }
     private val screen = Shown()
 
-    private fun TestScope.engine(prefs: RadarPrefs = RadarPrefs(autoPlay = false, ahead = LookAhead.OFF), at: LatLon = pittsburgh, zoom: Double = 6.0): RadarEngine {
-        web = FakeRadar { start + testScheduler.currentTime / 1000 }
-        return RadarEngine(web, backgroundScope, StandardTestDispatcher(testScheduler), display = FakeDisplay({ testScheduler.currentTime })) { start + testScheduler.currentTime / 1000 }.also {
+    /** Keeps an answer for as long as it may be kept, as the cache on disk does. */
+    private class Keeping(private val web: Web, private val now: () -> Long) : Web {
+        private val kept = mutableMapOf<String, Pair<Long, ByteArray>>()
+        override suspend fun bytes(url: String, maxAge: Int): ByteArray =
+            kept[url]?.takeIf { now() < it.first }?.second ?: web.bytes(url, maxAge).also { kept[url] = now() + maxAge to it }
+    }
+
+    private fun TestScope.engine(prefs: RadarPrefs = RadarPrefs(autoPlay = false, ahead = LookAhead.OFF), at: LatLon = pittsburgh, zoom: Double = 6.0, keeping: Boolean = false): RadarEngine {
+        val clock = { start + testScheduler.currentTime / 1000 }
+        web = FakeRadar(clock)
+        return RadarEngine(if (keeping) Keeping(web, clock) else web, backgroundScope, StandardTestDispatcher(testScheduler), display = FakeDisplay({ testScheduler.currentTime })) { start + testScheduler.currentTime / 1000 }.also {
             it.screen = screen
             it.configure(prefs, Tones(0xFF6750A4.toInt(), 0xFF7D5260.toInt(), 0xFFB3261E.toInt(), dark = true))
             it.look(Viewport(at, zoom, 300f, 400f))
@@ -223,6 +232,66 @@ class RadarEngineTest {
         engine.look(Viewport(LatLon(33.0, -97.0), 6.0, 300f, 400f))
         wait(12)
         assertEquals("the measured part does not depend on it", 13, engine.state.value.loaded.count { it <= engine.state.value.newest })
+    }
+
+    /** Every hour there is a new run of the model, and pictures are kept for longer than that. */
+    @Test fun anHourLaterTheForecastIsThatOfTheNewRun() = runTest {
+        val engine = engine(RadarPrefs(autoPlay = false, ahead = LookAhead.SHORT), keeping = true)
+        web.storm = start
+        /** When the storm is said to be where it gets within two hours. */
+        fun due() = engine.state.value.let { s -> s.slots.zip(engine.along(LatLon(40.44, -77.89))).filter { (slot, color) -> slot.ahead && color != 0 }.map { it.first.time - start } }
+        wait(12)
+        val said = due()
+        assertTrue("$said", said.isNotEmpty() && said.all { it in 6000..8400 })
+        wait(3600)
+        assertEquals(said, due())
+    }
+
+    /** The forecast and the clouds come from other services, which at times take half a minute to say anything. */
+    @Test fun theRadarWaitsForNobodyElse() = runTest {
+        val engine = engine(RadarPrefs(ahead = LookAhead.SHORT, satellite = SatelliteKind.INFRARED))
+        web.slow += mapOf("refd_0000.json" to 25_000L, "satellite/wms?service=WMS&version=1.3.0&request=GetCap" to 20_000L)
+        wait(6)
+        val s = engine.state.value
+        assertEquals((0..12).toSet(), s.loaded)
+        assertTrue(s.playing)
+        assertNull(screen.layers[Layer.SATELLITE])
+        wait(30)
+        assertTrue("whoever is late joins in", engine.state.value.slots.last().ahead)
+        assertNotNull(screen.layers[Layer.SATELLITE])
+        assertTrue(engine.state.value.playing)
+    }
+
+    /** One run of the model reaches so far ahead that it does for the hours until its service is back. */
+    @Test fun theForecastOutlastsItsService() = runTest {
+        val engine = engine(RadarPrefs(autoPlay = false, ahead = LookAhead.SHORT))
+        fun ahead() = engine.state.value.let { s -> s.loaded.count { s.slots[it].ahead } }
+        wait(72)
+        assertTrue(ahead() > 10)
+        web.slow["refd_0000.json"] = 25_000
+        var least = 99
+        repeat(60) { wait(1); least = minOf(least, ahead()) }
+        assertTrue("$least", least > 10)
+        assertEquals("a new picture of the radar does not wait for it", start + 120, engine.state.value.let { it.slots[it.newest].time })
+        web.down += "mesonet"
+        wait(130)
+        assertTrue(ahead() > 10)
+        assertNull(engine.state.value.problem)
+    }
+
+    /** Nor does it wait for their pictures, which may all take their time. */
+    @Test fun newPicturesDoNotWaitForThoseOfTheForecast() = runTest {
+        val engine = engine(RadarPrefs(autoPlay = false, ahead = LookAhead.SHORT))
+        web.slow["tile.py"] = 40_000
+        wait(6)
+        assertEquals((0..12).toSet(), engine.state.value.loaded)
+        assertTrue("the rest is on its way", engine.state.value.loading)
+        repeat(3) {
+            wait(120)
+            val s = engine.state.value
+            assertTrue("round $it", s.slots[s.newest].time >= start + 120 * (it + 1) && s.newest in s.loaded)
+        }
+        assertTrue("and comes in the end", engine.state.value.let { s -> s.loaded.count { s.slots[it].ahead } } > 10)
     }
 
     @Test fun whenOneServiceIsDownAnotherHelps() = runTest {
