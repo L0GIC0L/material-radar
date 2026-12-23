@@ -18,6 +18,9 @@ internal class TestWatch : WatchApp() {
     /** The styles in which maps were drawn. */
     val maps = mutableListOf<String>()
 
+    /** The color of the land on them. */
+    var land = 0xFF20262B.toInt()
+
     /** What becomes of the recorded forecast before it is given out. */
     var forecast: (String) -> String = { it }
 
@@ -26,5 +29,5 @@ internal class TestWatch : WatchApp() {
     }
     override fun clock(): Instant = time
     override fun redraw() { redrawn++ }
-    override suspend fun map(style: String, view: Viewport, scale: Float): Bitmap? = Bitmap.createBitmap((view.width * scale).toInt(), (view.height * scale).toInt(), Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF20262B.toInt()); maps += style }
+    override suspend fun map(style: String, view: Viewport, scale: Float): Bitmap? = Bitmap.createBitmap((view.width * scale).toInt(), (view.height * scale).toInt(), Bitmap.Config.ARGB_8888).apply { eraseColor(land); maps += style }
 }

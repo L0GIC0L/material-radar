@@ -47,8 +47,10 @@ the app; a forecast older than two hours says so. When what is known is older th
 weather and then has them drawn again; the radar tile does the same after ten minutes. Nothing is fetched while neither
 is in use and the app is closed.
 
-How many hours and days fit follows from the round edge and the size of the letters. The pictures (the sky, the symbols,
-the map with the rain) are drawn by the app and sent along: about 20 kB for the weather, 10 to 50 kB for the radar.
+How many hours and days fit follows from the round edge and the size of the letters. The radar tile names all its
+sources, on a small watch in two lines or three, and has dark letters on the light map. The pictures (the sky, the
+symbols, the map with the rain) are drawn by the app and sent along: about 20 kB for the weather, 10 to 50 kB for the
+radar.
 
 ## Left out
 

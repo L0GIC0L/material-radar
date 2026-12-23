@@ -61,6 +61,7 @@ import com.l0gic0l.materialradar.core.Condition
 import com.l0gic0l.materialradar.data.Alert
 import com.l0gic0l.materialradar.data.Day
 import com.l0gic0l.materialradar.data.Forecast
+import com.l0gic0l.materialradar.data.MapStyle
 import com.l0gic0l.materialradar.data.Place
 import com.l0gic0l.materialradar.data.Words
 import com.l0gic0l.materialradar.map.BaseMap
@@ -190,10 +191,13 @@ class RadarTile : PlaceTile("The radar is on its way", radar = true) {
         if (shot == null) return emptyList()
         val hours = (now - shot.time) / 3600
         val time = if (hours > 0) "$hours h ago" else known.units.time(Instant.ofEpochSecond(shot.time).atZone(known.report?.forecast?.zoneId ?: ZoneId.systemDefault()))
-        val credit = "${BaseMap.credit(known.prefs.radar.map).replace("© OpenMapTiles ", "")}, ${strip.credit}"
+        val map = known.prefs.radar.map
+        // Where this takes two lines, no name is broken in two.
+        val credit = "${strip.credit}, ${BaseMap.credit(map).replace("© OpenMapTiles ", "").replace(' ', '\u00A0').replace(",\u00A0", ", ")}"
+        val inks = if (map == MapStyle.LIGHT) Inks.ON_LIGHT else Inks.ON_DARK
         return listOf(Slide(null, "Radar around ${place.name}, $time") {
-            val picture = paints.picture("radar", Bitmap.CompressFormat.WEBP_LOSSY) { radarPicture(strip, (wide * paints.density).roundToInt(), (high * paints.density).roundToInt(), paints) }
-            radar(place, time, credit, picture)
+            val picture = paints.picture("radar", Bitmap.CompressFormat.WEBP_LOSSY) { radarPicture(strip, (wide * paints.density).roundToInt(), (high * paints.density).roundToInt(), inks, paints) }
+            radar(place, time, credit, inks, picture)
         })
     }
 
@@ -218,25 +222,27 @@ internal fun WatchApp.radarScene(place: Place): Scene {
     return sceneOf(place, REACH, screen.screenWidthDp, screen.screenHeightDp, loop = false, prefs.radar, colorsOf(this, prefs), dark = true)
 }
 
-/** The map, the rain on it, and the place in the middle; darker where the words are. */
-private fun radarPicture(strip: Strip, width: Int, height: Int, paints: Paints): Bitmap {
+/** Colors that can be read on a map: of the words and of who made it, of what lies behind them, and of the land until there is a map. */
+private enum class Inks(val words: Color, val credit: Color, val shade: Int, val land: Int) {
+    ON_DARK(Color.White, Color(0xFFD5D9E0), 0xB3000000.toInt(), 0xFF15181C.toInt()),
+    ON_LIGHT(Color(0xFF15181C), Color(0xFF3C4148), 0xB3FFFFFF.toInt(), 0xFFF2F4F7.toInt()),
+}
+
+/** The map, the rain on it, and the place in the middle; plainer where the words are. */
+private fun radarPicture(strip: Strip, width: Int, height: Int, inks: Inks, paints: Paints): Bitmap {
     val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(out)
     val all = RectF(0f, 0f, width.toFloat(), height.toFloat())
     val smooth = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
-    canvas.drawColor(LAND)
+    canvas.drawColor(inks.land)
     strip.map?.let { canvas.drawBitmap(it, null, all, smooth) }
     canvas.drawBitmap(strip.frames.last().picture, null, all, smooth)
-    for ((from, to) in listOf(0f to height * 0.42f, height.toFloat() to height * 0.74f)) canvas.drawRect(0f, minOf(from, to), all.right, maxOf(from, to), Paint().apply { shader = LinearGradient(0f, from, 0f, to, SHADE, 0, Shader.TileMode.CLAMP) })
+    for ((from, to) in listOf(0f to height * 0.42f, height.toFloat() to height * 0.74f)) canvas.drawRect(0f, minOf(from, to), all.right, maxOf(from, to), Paint().apply { shader = LinearGradient(0f, from, 0f, to, inks.shade, inks.shade and 0xFFFFFF, Shader.TileMode.CLAMP) })
     val dot = 5 * paints.density
     canvas.drawCircle(all.centerX(), all.centerY(), dot * 1.45f, Paint(smooth).apply { color = Color.White.toArgb() })
     canvas.drawCircle(all.centerX(), all.centerY(), dot, Paint(smooth).apply { color = paints.colors.primaryContainer.toArgb() })
     return out
 }
-
-/** What lies below the radar until there is a map. */
-private const val LAND = 0xFF15181C.toInt()
-private const val SHADE = 0xB3000000.toInt()
 
 private val MaterialScope.wide get() = deviceConfiguration.screenWidthDp.toFloat()
 private val MaterialScope.high get() = deviceConfiguration.screenHeightDp.toFloat()
@@ -254,7 +260,7 @@ private fun MaterialScope.symbol(code: Int, day: Boolean, size: Float, paints: P
     return image(paints.picture(id, Bitmap.CompressFormat.PNG) { weatherPicture(code, day, paints.glyphs, (22 * paints.density).roundToInt()).asAndroidBitmap() }, id, dp(size), dp(size))
 }
 
-private fun MaterialScope.line(words: String, typography: Int, color: Color = Color.White): LayoutElement = text(words.layoutString, typography = typography, color = color.toArgb().argb)
+private fun MaterialScope.line(words: String, typography: Int, color: Color = Color.White, most: Int = 1): LayoutElement = text(words.layoutString, typography = typography, color = color.toArgb().argb, maxLines = most)
 
 /** A line that may take no more than [room], because the screen is round there. */
 private fun within(room: Float, line: LayoutElement): LayoutElement = box(line, width = dp(room), horizontalAlignment = HORIZONTAL_ALIGN_CENTER)
@@ -348,17 +354,18 @@ private fun MaterialScope.days(place: Place, f: Forecast, t: Instant, paints: Pa
     )
 }
 
-private fun MaterialScope.radar(place: Place, time: String, credit: String, picture: ImageResource): LayoutElement = box(
+private fun MaterialScope.radar(place: Place, time: String, credit: String, inks: Inks, picture: ImageResource): LayoutElement = box(
     image(picture, "radar", expand(), expand()),
     box(
         column(
-            within(chord(high * 0.09f) * 0.94f, line(place.name, Typography.TITLE_SMALL)), line(time, Typography.LABEL_SMALL),
+            within(chord(high * 0.09f) * 0.94f, line(place.name, Typography.TITLE_SMALL, inks.words)), line(time, Typography.LABEL_SMALL, inks.words),
             modifier = LayoutModifier.padding(top = high * 0.08f, start = 0f, end = 0f, bottom = 0f), horizontalAlignment = HORIZONTAL_ALIGN_CENTER,
         ),
         width = expand(), height = expand(), horizontalAlignment = HORIZONTAL_ALIGN_CENTER, verticalAlignment = VERTICAL_ALIGN_TOP,
     ),
     box(
-        box(within(chord(high * 0.05f) * 1.2f, line(credit, Typography.BODY_EXTRA_SMALL, Color(0xFFD5D9E0))), modifier = LayoutModifier.padding(bottom = high * 0.08f, start = 0f, end = 0f, top = 0f)),
+        // The last line has the least room, for the screen is round.
+        box(within(chord(high * 0.1f) * 0.98f, line(credit, Typography.BODY_EXTRA_SMALL, inks.credit, most = 3)), modifier = LayoutModifier.padding(bottom = high * 0.1f, start = 0f, end = 0f, top = 0f)),
         width = expand(), height = expand(), horizontalAlignment = HORIZONTAL_ALIGN_CENTER, verticalAlignment = VERTICAL_ALIGN_BOTTOM,
     ),
     width = expand(), height = expand(),

@@ -9,6 +9,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.view.children
 import androidx.test.core.app.ApplicationProvider
@@ -32,7 +33,10 @@ import androidx.work.workDataOf
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.common.util.concurrent.ListenableFuture
+import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.AccentColor
+import com.l0gic0l.materialradar.data.MapStyle
+import com.l0gic0l.materialradar.data.Place
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.ui.away
 import com.l0gic0l.materialradar.ui.home
@@ -45,6 +49,7 @@ import java.time.ZoneId
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -72,7 +77,7 @@ class TilesTest {
 
     private class Answer(val tile: Tile, val pictures: ResourceBuilders.Resources)
 
-    private fun know(vararg down: String) = runBlocking { app.answers.down += down; app.weather.addPlace(home); app.weather.refreshAll() }
+    private fun know(vararg down: String, place: Place = home) = runBlocking { app.answers.down += down; app.weather.addPlace(place); app.weather.refreshAll() }
     private fun at(day: Int, hour: Int, minute: Int = 0): Instant = LocalDate.of(2026, 12, day).atTime(hour, minute).atZone(ZoneId.of("America/New_York")).toInstant()
 
     /** The watch, with a system that knows the tiles of version 1.[minor]. */
@@ -111,12 +116,14 @@ class TilesTest {
     /** Nothing may be cut off by the round edge, or end in dots. */
     private fun View.assertAllFits() {
         val r = width / 2f
-        for (v in all().filterIsInstance<TextView>()) {
+        for (v in all().filterIsInstance<TextView>()) for (line in 0 until v.layout.lineCount) {
             val at = IntArray(2).also(v::getLocationInWindow)
-            val wide = v.layout.getLineWidth(0)
+            val wide = v.layout.getLineMax(line)
             val left = at[0] + (v.width - wide) / 2
-            for (x in listOf(left, left + wide)) for (y in listOf(at[1] + v.height * 0.25f, at[1] + v.height * 0.75f)) assertTrue("${v.text} at $x, $y", Math.hypot((x - r).toDouble(), (y - height / 2f).toDouble()) <= r)
-            assertEquals("${v.text} is cut off", 0, v.layout.getEllipsisCount(0))
+            val top = at[1] + v.totalPaddingTop + v.layout.getLineTop(line)
+            val high = v.layout.getLineBottom(line) - v.layout.getLineTop(line)
+            for (x in listOf(left, left + wide)) for (y in listOf(top + high * 0.25f, top + high * 0.75f)) assertTrue("${v.text} at $x, $y", Math.hypot((x - r).toDouble(), (y - height / 2f).toDouble()) <= r)
+            assertEquals("${v.text} is cut off", 0, v.layout.getEllipsisCount(line))
         }
     }
 
@@ -318,6 +325,45 @@ class TilesTest {
         assertTrue("and rain", colors.count { (it shr 8 and 255) > 110 && (it shr 8 and 255) > (it and 255) + 30 } > 100)
         app.time = app.time.plusSeconds(3 * 3600)
         assertTrue("when that is hours old, it says so", "3 h ago" in ask(RadarTile::class.java).draw(name = "radar_old").words())
+    }
+
+    private fun radar(name: String, place: Place = home, map: MapStyle = MapStyle.THEME): View {
+        app.weather.setPrefs { copy(radar = this.radar.copy(map = map)) }
+        know("alerts", place = place)
+        ask(RadarTile::class.java)
+        fetchRadar()
+        return ask(RadarTile::class.java).draw(name = name)
+    }
+
+    /** Whoever gives data away wants to be named, so no name may be cut off. */
+    private fun View.assertNames(vararg sources: String) {
+        assertAllFits()
+        val said = words().joinToString(" ").replace('\u00A0', ' ')
+        for (s in sources) assertTrue("$s in $said", s in said)
+    }
+
+    @Config(qualifiers = SMALL)
+    @Test fun aSmallWatchNamesItsSourcesToo() = radar("radar_small").assertNames("NOAA", "© OpenStreetMap")
+
+    private val london = Place("2643743", "London", "England", LatLon(51.51, -0.13), "GB", "Europe/London")
+
+    @Config(qualifiers = SMALL, fontScale = 1.24f)
+    @Test fun allSourcesInLargeLetters() = radar("radar_small_large", london, MapStyle.SATELLITE).assertNames("RainViewer", "© OpenStreetMap", "EOX", "Copernicus")
+
+    @Test fun legibleOnAnyMap() {
+        fun light(c: Int) = ColorUtils.calculateLuminance(c)
+        for ((map, land) in listOf(MapStyle.THEME to 0xFF20262B.toInt(), MapStyle.LIGHT to 0xFFF2F4F7.toInt())) {
+            app.land = land
+            val view = radar("radar_${map.name.lowercase()}", map = map)
+            val picture = view.all().filterIsInstance<ImageView>().maxBy { it.width }.drawable.toBitmap(view.width, view.height)
+            for (v in view.all().filterIsInstance<TextView>()) {
+                val at = IntArray(2).also(v::getLocationInWindow)
+                val below = (at[0] until at[0] + v.width step 3).flatMap { x -> (at[1] until at[1] + v.height step 3).map { y -> light(picture.getPixel(x, y) or 0xFF000000.toInt()) } }.average()
+                val (dim, bright) = listOf(below, light(v.currentTextColor)).sorted()
+                val contrast = (bright + 0.05) / (dim + 0.05)
+                assertTrue("${v.text} on a ${map.label} map: ${(contrast * 10).roundToInt() / 10.0}", contrast >= 4.5)
+            }
+        }
     }
 
     /** Rain from somewhere else would be worse than none. */
