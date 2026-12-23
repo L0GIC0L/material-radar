@@ -30,12 +30,14 @@ find_node() { python3 "$HERE/ui.py" find "$OUT/ui.xml" "$@"; }
 # wants to be told which to take: the one inside, then the one on its cover.
 picture() {
   alive
-  local ids part=""
-  ids=$(adb shell dumpsys SurfaceFlinger --display-id 2>/dev/null | grep -oE "^Display [0-9]+" | grep -oE "[0-9]+")
-  if [ "$(echo "$ids" | wc -w)" -lt 2 ]; then
-    adb exec-out screencap -p >"$OUT/$1.png"
+  if [ "$PHONE" = pixel_fold ]; then
+    local id part=""
+    for id in $(adb shell dumpsys SurfaceFlinger --display-id | grep -oE "^Display [0-9]+" | grep -oE "[0-9]+"); do
+      adb exec-out screencap -p -d "$id" >"$OUT/$1$part.png"
+      part="-cover"
+    done
   else
-    for id in $ids; do adb exec-out screencap -p -d "$id" >"$OUT/$1$part.png" 2>/dev/null; part="-cover"; done
+    adb exec-out screencap -p >"$OUT/$1.png"
   fi
   log "picture $1.png"
 }
@@ -293,7 +295,7 @@ else
   # ---- Another look, and a second start ----------------------------------------------------------------------
   open_at weather
   settings
-  tap "Look" && scroll_to "Candy" && tap "Candy" && shot 42-look
+  tap "Look" && tap "Sunrise" && shot 42-look
   adb shell cmd uimode night yes; sleep 2
   open_at weather; sleep 2; shot 43-weather-dark
   adb shell cmd uimode night no
