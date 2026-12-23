@@ -1,0 +1,5 @@
+Sharper radar:
+- Zoomed in, the nearest NEXRAD station draws the storms at 250 meters instead of a kilometer. NOAA's mosaic fills in whatever it misses.
+- The radar forecast and the line between rain and snow are smooth, without steps.
+- New pictures arrive without a blink.
+- "Sharper up close" in the radar settings turns it off, to save data.
