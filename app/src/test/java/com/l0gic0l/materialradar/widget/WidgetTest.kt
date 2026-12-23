@@ -7,6 +7,7 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
@@ -20,6 +21,8 @@ import android.widget.ViewFlipper
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.createBitmap
 import androidx.glance.appwidget.ExperimentalGlanceRemoteViewsApi
 import androidx.glance.appwidget.GlanceRemoteViews
 import androidx.test.core.app.ApplicationProvider
@@ -35,10 +38,10 @@ import com.l0gic0l.materialradar.data.WidgetSetup
 import com.l0gic0l.materialradar.ui.home
 import java.time.Instant
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -146,10 +149,53 @@ class WidgetTest {
                 val v = view(DpSize(w.dp, h.dp)) { WeatherWidgetContent(facts(setup = WidgetSetup(plain = plain), warned = true)) }
                 val named = warning in v.texts()
                 val sign = v.find { it is ImageView && it.contentDescription == warning } != null
-                if (!named && (!sign || h >= 160 && letters < 1.5f)) without += "$w x $h, letters $letters, ${if (plain) "plain" else "sky"}: ${v.texts().take(4)}"
+                if (!named && (!sign || w >= 180 && h >= 160 && letters < 1.5f)) without += "$w x $h, letters $letters, ${if (plain) "plain" else "sky"}: ${v.texts().take(4)}"
             }
         }
         assertTrue("${without.size} sizes:\n${without.joinToString("\n")}", without.isEmpty())
+    }
+
+    /** Whoever reads only the beginning of the longest common name does not know whether it is a watch or a warning. */
+    @Test fun aWarningHasItsWholeNameOrOnlyItsSign() = runTest {
+        val warning = "Severe Thunderstorm Warning"
+        val storm = facts(warned = true).let { f -> f.copy(report = f.report!!.run { copy(alerts = alerts.map { it.copy(event = warning) }) }) }
+        val radar = strip()
+        val wrong = mutableListOf<String>()
+        for (letters in listOf(1f, 1.3f, 2f)) {
+            RuntimeEnvironment.setFontScale(letters)
+            for (w in listOf(110, 180, 260, 290, 320, 367)) for (h in listOf(60, 102, 150, 220, 343)) for (weather in listOf(true, false)) {
+                val v = view(DpSize(w.dp, h.dp)) { if (weather) WeatherWidgetContent(storm) else RadarWidgetContent(storm, radar) }
+                val name = v.find { it is TextView && it.text.toString() == warning } as TextView?
+                val sign = v.find { it is ImageView && it.contentDescription == warning } != null
+                if (if (name == null) !sign else (0 until name.layout.lineCount).any { name.layout.getEllipsisCount(it) > 0 }) wrong += "${if (weather) "weather" else "radar"} $w x $h, letters $letters: ${v.texts().take(3)}"
+            }
+        }
+        assertTrue("${wrong.size} sizes:\n${wrong.joinToString("\n")}", wrong.isEmpty())
+    }
+
+    /** White letters cannot be read on the sun or the moon, so those make way. */
+    @Test fun aWarningIsNotWrittenAcrossTheSunOrTheMoon() = runTest {
+        val across = mutableListOf<String>()
+        var seen = 0
+        for (at in listOf(Fixtures.recorded, Instant.parse("2026-12-23T17:20:00Z"))) for (event in listOf("Winter Storm Warning", "Severe Thunderstorm Warning")) {
+            val clear = degrees(at, 8.0).let { f -> f.copy(report = f.report!!.copy(alerts = facts(warned = true).report!!.alerts.map { it.copy(event = event) })) }
+            for (w in 150..380 step 10) for (h in listOf(200, 330)) {
+                val v = view(DpSize(w.dp, h.dp)) { WeatherWidgetContent(clear) } as ViewGroup
+                val name = v.find { it is TextView && it.text.toString() == event } as TextView? ?: continue
+                val box = Rect().also { name.getDrawingRect(it); v.offsetDescendantRectToMyCoords(name, it) }
+                name.visibility = View.INVISIBLE
+                val ground = createBitmap(v.width, v.height).also { v.draw(Canvas(it)) }
+                for (line in 0 until name.lineCount) {
+                    val columns = (name.layout.getLineLeft(line).toInt() until name.layout.getLineRight(line).toInt() step 4).map { x ->
+                        (name.layout.getLineTop(line) until name.layout.getLineBottom(line)).map { y -> ColorUtils.calculateLuminance(ground.getPixel(box.left + x, box.top + y)) }.average()
+                    }
+                    seen++
+                    if (columns.max() > columns.sorted()[columns.size / 2] + 0.15) across += "$w x $h, \"$event\", ${if (at == Fixtures.recorded) "night" else "day"}"
+                }
+            }
+        }
+        assertTrue("only $seen", seen > 100)
+        assertTrue("${across.size} sizes:\n${across.joinToString("\n")}", across.isEmpty())
     }
 
     /** A row of the home screen is about 90 dp high on many phones. Beside the number the name would lie on the moon. */
@@ -161,7 +207,7 @@ class WidgetTest {
         val plain = WidgetSetup(plain = true)
         val rows = listOf(70, 90).map { DpSize(300.dp, it.dp) }
         sheet("widget_rows", *rows.flatMap { listOf(it to facts(), it to facts(warned = true), it to facts(warned = true, setup = plain)) }.toTypedArray())
-        sheet("widget_warned", small to facts(warned = true), wide to facts(warned = true), square to facts(warned = true), DpSize(367.dp, 343.dp) to facts(warned = true))
+        sheet("widget_warned", small to facts(warned = true), wide to facts(warned = true), square to facts(warned = true), square to facts(warned = true, setup = plain), DpSize(180.dp, 200.dp) to facts(warned = true), DpSize(180.dp, 200.dp) to facts(warned = true, setup = plain), DpSize(367.dp, 343.dp) to facts(warned = true))
     }
 
     /** A clear sky at [at] over a place with this many degrees, in Celsius. */

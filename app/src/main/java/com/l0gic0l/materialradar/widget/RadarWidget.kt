@@ -129,7 +129,7 @@ internal fun RadarWidgetContent(facts: Facts, strip: Strip?) {
         }
         if (place != null) Box(GlanceModifier.fillMaxSize().padding(6.dp), Alignment.TopStart) {
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(GlanceModifier.defaultWeight().padding(start = 4.dp)) { Title(facts, scheme, size.width >= 260.dp * context.letters) }
+                Box(GlanceModifier.defaultWeight().padding(start = 4.dp)) { Title(facts, scheme, size.width.value - 56) }
                 Box(GlanceModifier.size(40.dp).clickable(actionRunCallback<RefreshNow>()).semantics { contentDescription = "Refresh" }, Alignment.Center) {
                     Chip(ink { surfaceContainer }, 6f, 6f) { Image(ImageProvider(R.drawable.ic_refresh), null, GlanceModifier.size(16.dp), colorFilter = ColorFilter.tint(ink { onSurface })) }
                 }
@@ -140,15 +140,16 @@ internal fun RadarWidgetContent(facts: Facts, strip: Strip?) {
 
 /** The name of the place, or the warning that is in force there. */
 @Composable
-private fun Title(facts: Facts, scheme: ColorScheme, wide: Boolean) {
+private fun Title(facts: Facts, scheme: ColorScheme, room: Float) {
     val alert = facts.report?.alerts?.firstOrNull { it.activeAt(facts.now) && it.severity <= Severity.SEVERE }
     if (alert == null) {
         Chip(ColorProvider(scheme.surfaceContainer)) { Text(facts.place?.name.orEmpty(), style = words(ColorProvider(scheme.onSurface), 13f, bold = true), maxLines = 1) }
     } else {
+        val letters = LocalContext.current.fitting(alert.event, room - 40)
         Chip(ColorProvider(scheme.errorContainer)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(ImageProvider(R.drawable.ic_warning), null, GlanceModifier.size(16.dp), colorFilter = ColorFilter.tint(ColorProvider(scheme.onErrorContainer)))
-                Text(if (wide) alert.event else facts.place?.name.orEmpty(), GlanceModifier.padding(start = 4.dp), words(ColorProvider(scheme.onErrorContainer), 13f, bold = true), maxLines = 1)
+                Image(ImageProvider(R.drawable.ic_warning), if (letters == null) alert.event else null, GlanceModifier.size(16.dp), colorFilter = ColorFilter.tint(ColorProvider(scheme.onErrorContainer)))
+                Text(if (letters != null) alert.event else facts.place?.name.orEmpty(), GlanceModifier.padding(start = 4.dp), words(ColorProvider(scheme.onErrorContainer), letters ?: 13f, bold = true), maxLines = 1)
             }
         }
     }

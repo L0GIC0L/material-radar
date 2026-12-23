@@ -18,11 +18,13 @@ import com.l0gic0l.materialradar.ui.far
 import com.l0gic0l.materialradar.ui.home
 import com.l0gic0l.materialradar.ui.until
 import com.l0gic0l.materialradar.wear.OnWatch
+import com.l0gic0l.materialradar.wear.SMALL
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 class PlacesPageTest : OnWatch() {
     private val names get() = app.weather.state.value.pages.map { it.name }
@@ -53,6 +55,17 @@ class PlacesPageTest : OnWatch() {
         ready()
         compose.onNodeWithText("Portland").assertIsDisplayed()
         compose.onNodeWithText("47°").assertIsDisplayed()
+    }
+
+    @Config(qualifiers = SMALL)
+    @Test fun aSmallWatchHasRoomForTheWholeName() {
+        start(places = emptyList())
+        tap("Use my location")
+        compose.until { app.weather.reports.value[Place.HERE]?.forecast != null }
+        places()
+        compose.onNodeWithText("Pittsburgh").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Your location").assertIsDisplayed()
+        shot("small_places")
     }
 
     @Test fun aPlaceIsChosen() {

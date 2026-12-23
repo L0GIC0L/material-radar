@@ -313,7 +313,7 @@ class RadarPageTest : OnWatch() {
     }
 
     @Test fun whenTheRadarCannotBeFetched() {
-        start(first = Opening(radar = true, place = home.id), down = "http")
+        start(first = Opening(radar = true, place = home.id), down = listOf("http"))
         compose.until { engine.problem != null }
         named("No radar").assertExists()
         shot("radar_failed")

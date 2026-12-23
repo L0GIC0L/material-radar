@@ -81,6 +81,16 @@ internal fun Context.width(text: String, sp: Float): Float = resources.displayMe
     Paint().apply { typeface = Typeface.DEFAULT_BOLD; textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, d) }.measureText(text) / d.density
 }
 
+/** The lines that [text] in letters of [sp] breaks into, where each has [room] dp. */
+internal fun Context.broken(text: String, sp: Float, room: Float): List<String> = text.split(' ').fold(emptyList()) { rows, word ->
+    val longer = rows.lastOrNull()?.let { "$it $word" }
+    if (longer != null && width(longer, sp) <= room) rows.dropLast(1) + longer else rows + word
+}
+
+/** The size of letters, 14 or a little less, in which all of [text] fits on [lines] lines of [room] dp. */
+internal fun Context.fitting(text: String, room: Float, lines: Int = 1): Float? =
+    listOf(14f, 13f, 12f, 11f).firstOrNull { sp -> broken(text, sp, room).let { it.size <= lines && it.all { row -> width(row, sp) <= room } } }
+
 /** The symbol of the weather. Its colors suit both light and dark, for a picture cannot change by itself. */
 @Composable
 internal fun Glyph(code: Int, day: Boolean, size: Dp, prefs: UiPrefs, inks: Inks, on: ColorProvider? = null) {

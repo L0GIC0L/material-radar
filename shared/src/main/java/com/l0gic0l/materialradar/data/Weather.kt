@@ -4,6 +4,7 @@ import com.l0gic0l.materialradar.core.LatLon
 import java.io.IOException
 import java.time.Instant
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,9 @@ class Weather(
     val status: StateFlow<Map<String, Status>> = _status.asStateFlow()
 
     private val locks = mutableMapOf<String, Mutex>()
+
+    /** How often each place has been asked about in vain. */
+    private val misses = ConcurrentHashMap<String, Int>()
     private val saving = Mutex()
 
     init {
@@ -127,7 +131,10 @@ class Weather(
      * seconds old, at least.
      */
     suspend fun refresh(place: Place, force: Boolean = false, every: Int = FORECAST_AGE) {
+        val before = misses[place.id]
         lock(place.id).withLock {
+            // While this one waited for its turn, another has had no for an answer.
+            if (misses[place.id] != before) return
             val old = _reports.value[place.id]?.takeIf { it.at.distanceTo(place.at) <= SAME_AREA }
             val saved = _state.value.pages.any { it.id == place.id }
             val t = clock().epochSecond
@@ -158,6 +165,7 @@ class Weather(
                     withContext(io) { runCatching { store.save(place.id, report) } }
                 }
             } finally {
+                if (problem != null) misses.merge(place.id, 1, Int::plus)
                 _status.update { it + (place.id to Status(problem = problem)) }
             }
         }

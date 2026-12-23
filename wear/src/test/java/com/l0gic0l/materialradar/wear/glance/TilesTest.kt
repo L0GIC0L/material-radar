@@ -99,13 +99,19 @@ class TilesTest {
         return tile.tileTimeline!!.timelineEntries.filter { e -> e.validity.let { it == null || t in it.startMillis until it.endMillis } }.minBy(::length).layout!!
     }
 
-    /** Draws it as it looks at that [time]. */
-    private fun Answer.draw(time: Instant = app.time, name: String? = null): View {
+    /** Draws it as it looks at that [time]. The [first] tiles leave room above and below the letters, as views of text do unless told otherwise. */
+    private fun Answer.draw(time: Instant = app.time, name: String? = null, first: Boolean = false): View {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val screen = FrameLayout(activity).apply { setBackgroundColor(android.graphics.Color.BLACK) }
         activity.setContentView(screen)
         TileRenderer(activity, Executor { it.run() }) {}.inflateAsync(layout(time), pictures, screen).get()
+        if (first) screen.all().filterIsInstance<TextView>().forEach { it.includeFontPadding = true }
         ShadowLooper.idleMainLooper()
+        fun exactly(size: Int) = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
+        screen.measure(exactly(screen.width), exactly(screen.height))
+        screen.layout(screen.left, screen.top, screen.right, screen.bottom)
+        // As right before a screen is drawn.
+        screen.all().filterIsInstance<TextView>().forEach { it.onPreDraw() }
         if (name != null) screen.captureRoboImage("src/test/screenshots/wear_tile_$name.png", RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(applyDeviceCrop = true)))
         return screen
     }
@@ -125,6 +131,12 @@ class TilesTest {
             for (x in listOf(left, left + wide)) for (y in listOf(top + high * 0.25f, top + high * 0.75f)) assertTrue("${v.text} at $x, $y", Math.hypot((x - r).toDouble(), (y - height / 2f).toDouble()) <= r)
             assertEquals("${v.text} is cut off", 0, v.layout.getEllipsisCount(line))
         }
+        val hour = all().filterIsInstance<TextView>().firstOrNull { Regex("\\d+[AP]M").matches(it.text) } ?: return
+        val shelf = generateSequence<View>(hour) { it.parent as? View }.first { it.background != null }
+        val at = IntArray(2).also(shelf::getLocationInWindow)
+        val end = shelf.height / 2f
+        val out = Math.hypot((at[0] + end - r).toDouble(), (at[1] + end - height / 2f).toDouble()) + end - r
+        assertTrue("the round ends of the shelf reach $out pixels beyond the edge", out <= 1)
     }
 
     @Test fun theWeatherNowAndTheNextHours() {
@@ -157,10 +169,27 @@ class TilesTest {
     @Test fun alsoWithLargeLetters() {
         know("alerts")
         val view = ask(WeatherTile::class.java).draw(name = "weather_small_large")
-        assertTrue(view.words().toString(), view.words().containsAll(listOf("47°", "8PM", "9PM", "10PM")))
+        assertTrue(view.words().toString(), view.words().containsAll(listOf("47°", "Clear", "8PM", "9PM")))
         view.assertAllFits()
         ask(DaysTile::class.java).draw(name = "days_small_large").assertAllFits()
     }
+
+    /** Before version 1.200, on Wear OS 3. */
+    private fun onTheFirstTiles(size: String) {
+        know("alerts")
+        val view = ask(WeatherTile::class.java, device(0)).draw(name = "weather_first_$size", first = true)
+        assertTrue(view.words().toString(), view.words().containsAll(listOf("Pittsburgh", "47°", "Clear", "8PM", "9PM")))
+        view.assertAllFits()
+        ask(DaysTile::class.java, device(0)).draw(name = "days_first_$size", first = true).assertAllFits()
+    }
+
+    @Test fun lettersWithRoomAroundThem() = onTheFirstTiles("large")
+
+    @Config(qualifiers = SMALL)
+    @Test fun lettersWithRoomAroundThemOnASmallWatch() = onTheFirstTiles("small")
+
+    @Config(qualifiers = SMALL, fontScale = 1.24f)
+    @Test fun largeLettersWithRoomAroundThem() = onTheFirstTiles("small_large")
 
     /** Hours may pass before the system asks again. */
     @Test fun theWeatherGoesOnByItself() {

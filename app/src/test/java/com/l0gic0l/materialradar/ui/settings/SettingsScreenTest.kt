@@ -36,6 +36,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialradar.ui.cutShort
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.data.AlertLevel
 import com.l0gic0l.materialradar.data.Corners
@@ -111,7 +112,11 @@ class SettingsScreenTest {
     private fun tap(text: String) { compose.onNodeWithText(text).performScrollTo().performClick(); compose.waitForIdle() }
     /** A message lies over the lowest rows until it goes. */
     private fun messageGone() { compose.mainClock.advanceTimeBy(12_000); compose.waitForIdle() }
-    private fun shot(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/settings_$name.png")
+    /** Nothing written there may have to be guessed. */
+    private fun shot(name: String) {
+        assertEquals("cut short in $name", emptyList<String>(), compose.cutShort())
+        compose.onRoot().captureRoboImage("src/test/screenshots/settings_$name.png")
+    }
 
     @Test fun everyPageOpensFromTheList() {
         var opened: String? = null

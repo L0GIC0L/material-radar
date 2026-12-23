@@ -44,7 +44,8 @@ scroll_to() {
 }
 to_top() { for _ in $(seq 1 "${1:-6}"); do adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 9 / 10)) 150; done; sleep 1.5; }
 # Turns the crown by $1 notches; less than 0 is the way that lists go down and the map comes closer. Before Android 15
-# there is no command for it, but there the emulator lets one act as root and write to the crown itself.
+# there is no command for it, but there the emulator lets one act as root and write to the crown itself. That one counts
+# in small steps, of which 60 do as much as a notch.
 crown() {
   local way=1 said=""
   [ "$1" -lt 0 ] && way=-1
@@ -53,7 +54,7 @@ crown() {
     [ -n "$CROWN" ] || { fail "this watch has no crown to turn"; return 1; }
   fi
   for _ in $(seq 1 "${1#-}"); do
-    if [ "$API" -lt 35 ]; then said+=$(adb shell "su 0 sendevent $CROWN 2 8 $way; su 0 sendevent $CROWN 0 0 0" 2>&1)
+    if [ "$API" -lt 35 ]; then said+=$(adb shell "su 0 sendevent $CROWN 2 8 $((way * 60)); su 0 sendevent $CROWN 0 0 0" 2>&1)
     else said+=$(adb shell input rotaryencoder scroll --axis "SCROLL,$way" 2>&1); fi
   done
   [ -z "$said" ] || { fail "the crown cannot be turned: $said"; return 1; }

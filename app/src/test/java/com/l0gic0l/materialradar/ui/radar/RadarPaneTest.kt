@@ -16,6 +16,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialradar.ui.cutShort
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LoopLength
@@ -90,7 +91,11 @@ class RadarPaneTest {
         compose.waitForIdle()
     }
 
-    private fun shot(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/radar_$name.png")
+    /** Nothing written there may have to be guessed. */
+    private fun shot(name: String) {
+        assertEquals("cut short in $name", emptyList<String>(), compose.cutShort())
+        compose.onRoot().captureRoboImage("src/test/screenshots/radar_$name.png")
+    }
 
     @Test fun phone() {
         open()
@@ -276,7 +281,7 @@ class RadarPaneTest {
     }
 
     @Test fun offline() {
-        storm.down += listOf("offline", "http")
+        storm.down += "offline"
         app = modelOf(folder.root, UiPrefs(theme = ThemeMode.DARK, dynamicColor = false, radar = still), web = web)
         val prefs = app.weather.state.value.prefs
         compose.setContent { Stage(prefs) { RadarPane(app, true, Modifier.fillMaxSize()) } }

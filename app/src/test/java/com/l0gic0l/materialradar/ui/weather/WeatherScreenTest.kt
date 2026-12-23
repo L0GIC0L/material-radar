@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialradar.ui.cutShort
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.data.CardId
 import com.l0gic0l.materialradar.data.HourMetric
@@ -79,6 +80,7 @@ class WeatherScreenTest {
     private fun AppModel.ready(place: Place = home) = compose.until { weather.reports.value[place.id]?.forecast != null && weather.status.value[place.id]?.loading == false }
     private fun shot(name: String) {
         compose.waitForIdle()
+        assertEquals("cut short in $name", emptyList<String>(), compose.cutShort())
         compose.onRoot().captureRoboImage("src/test/screenshots/weather_$name.png")
     }
 

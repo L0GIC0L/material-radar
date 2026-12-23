@@ -209,7 +209,7 @@ private fun Warned(alerts: List<Alert>) {
     Surface(Modifier.padding(top = 6.dp), corner(10.dp), scheme.errorContainer, scheme.onErrorContainer) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Warning, null, Modifier.size(16.dp))
-            Text(alerts.first().event + if (alerts.size > 1) " and ${alerts.size - 1} more" else "", style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+            Text(alerts.first().event + if (alerts.size > 1) " +${alerts.size - 1}" else "", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(start = 6.dp))
         }
     }
 }

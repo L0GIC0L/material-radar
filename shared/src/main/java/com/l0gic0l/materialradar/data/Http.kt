@@ -3,9 +3,11 @@ package com.l0gic0l.materialradar.data
 import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Cache
 import okhttp3.CacheControl
@@ -28,12 +30,15 @@ interface Web {
 /** The service answered, but not with what was asked for. */
 class WebError(val code: Int) : IOException("HTTP $code")
 
-/** The one connection to the network, with a cache of up to [room] bytes on disk so that radar pictures are fetched once. */
-class Http(cacheDir: File, room: Long = 160L shl 20) : Web {
+/**
+ * The one connection to the network, with a cache of up to [room] bytes on disk so that radar pictures are fetched once.
+ * A connection over which no word comes for [patience] ms is given up for another.
+ */
+class Http(cacheDir: File, room: Long = 160L shl 20, patience: Long = 6_000, base: OkHttpClient = OkHttpClient()) : Web {
     /** Seconds to keep the answer for, whatever the service says about it. */
     private class Keep(val seconds: Int)
 
-    val client: OkHttpClient = OkHttpClient.Builder()
+    val client: OkHttpClient = base.newBuilder()
         .cache(Cache(File(cacheDir, "http"), room))
         .connectTimeout(12, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS)
         .dispatcher(Dispatcher().apply { maxRequests = 24; maxRequestsPerHost = 8 })
@@ -55,7 +60,24 @@ class Http(cacheDir: File, room: Long = 160L shl 20) : Web {
         }
         .build()
 
-    override suspend fun bytes(url: String, maxAge: Int): ByteArray {
+    private val quick = client.newBuilder().connectTimeout(patience, TimeUnit.MILLISECONDS).readTimeout(patience, TimeUnit.MILLISECONDS).build()
+    private val calm = client.newBuilder().readTimeout(3 * patience, TimeUnit.MILLISECONDS).build()
+
+    override suspend fun bytes(url: String, maxAge: Int): ByteArray = fetch(client, url, maxAge)
+
+    /**
+     * Words are few and mostly there within a second. Now and then nothing comes at all over a connection that was made,
+     * because the server does not get round to it or the phone has just moved from mobile data to Wi-Fi.
+     */
+    override suspend fun text(url: String, maxAge: Int): String = try {
+        fetch(quick, url, maxAge)
+    } catch (e: SocketTimeoutException) {
+        // OkHttp takes a second to find out that a connection is dead, and would use it again until then.
+        delay(1_100)
+        fetch(calm, url, maxAge)
+    }.decodeToString()
+
+    private suspend fun fetch(client: OkHttpClient, url: String, maxAge: Int): ByteArray {
         val request = Request.Builder().url(url).apply {
             if (maxAge > 0) tag(Keep::class.java, Keep(maxAge)) else cacheControl(CacheControl.FORCE_NETWORK)
         }.build()

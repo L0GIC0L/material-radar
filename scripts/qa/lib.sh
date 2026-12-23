@@ -99,8 +99,8 @@ weather() {
         [ "$tries" -gt 6 ] && break
         log "no weather yet: $(grep -oE 'No connection|The service [^"]*' "$OUT/ui.xml" | head -n 1)"
         sleep 25
-        tap "Try again"
-        sleep 3
+        # The app looks again by itself, too.
+        if dump && xy=$(find_node "Try again"); then adb shell input tap $xy; log "tap 'Try again' at $xy"; sleep 3; fi
       fi
     fi
     sleep 1

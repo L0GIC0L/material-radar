@@ -85,8 +85,8 @@ private fun Tile(f: Fact, modifier: Modifier) {
     val type = MaterialTheme.typography
     Column(modifier.background(scheme.surfaceContainer, RoundedCornerShape(18.dp)).semantics(mergeDescendants = true) {}.padding(horizontal = 10.dp, vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(f.icon, null, Modifier.size(16.dp), tint = tint(f.turn).strong)
-        Text(f.name, style = type.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
-        Text(f.value, style = type.titleMedium, color = scheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Fitting(f.name, style = type.labelSmall, color = scheme.onSurfaceVariant)
+        Fitting(f.value, style = type.titleMedium, color = scheme.onSurface)
         if (f.about != null) Text(f.about, style = type.bodyExtraSmall, color = scheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 }

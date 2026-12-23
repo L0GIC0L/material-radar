@@ -16,7 +16,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -115,7 +118,7 @@ class StormWeb(private val rain: String? = null, private val now: () -> Long) : 
 
     override suspend fun bytes(url: String, maxAge: Int): ByteArray {
         synchronized(asked) { asked += url }
-        if (down.any { it in url }) return fake.bytes(url, maxAge)
+        if ("offline" in down || down.any { it in url }) return fake.bytes(url, maxAge)
         val file = when {
             "sbw" in url -> "overlays/warnings.json"
             "spcwatch" in url -> "overlays/watches.json"
@@ -244,3 +247,10 @@ fun ComposeTestRule.pass(millis: Long) {
     mainClock.advanceTimeBy(millis)
     waitForIdle()
 }
+
+/** What stands on the screen with a part missing, because it ends in dots or runs out of its room. */
+fun ComposeTestRule.cutShort(): List<String> =
+    onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult), useUnmergedTree = true).fetchSemanticsNodes().filter { n -> n.boundsInRoot.let { it.width > 1 && it.height > 1 } }.mapNotNull { n ->
+        val laid = mutableListOf<TextLayoutResult>().also { n.config[SemanticsActions.GetTextLayoutResult].action!!(it) }.first()
+        laid.layoutInput.text.text.takeIf { laid.multiParagraph.didExceedMaxLines || (0 until laid.lineCount).any { laid.isLineEllipsized(it) || laid.getLineRight(it) - laid.getLineLeft(it) > laid.size.width + 1 } }
+    }

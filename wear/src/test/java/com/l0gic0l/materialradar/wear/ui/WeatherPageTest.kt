@@ -1,5 +1,6 @@
 package com.l0gic0l.materialradar.wear.ui
 
+import android.os.SystemClock
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
@@ -13,8 +14,11 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import com.l0gic0l.materialradar.data.Place
 import com.l0gic0l.materialradar.data.Problem
+import com.l0gic0l.materialradar.data.Status
+import com.l0gic0l.materialradar.ui.cutShort
 import com.l0gic0l.materialradar.ui.far
 import com.l0gic0l.materialradar.ui.home
+import com.l0gic0l.materialradar.ui.pass
 import com.l0gic0l.materialradar.ui.until
 import com.l0gic0l.materialradar.wear.OnWatch
 import com.l0gic0l.materialradar.wear.SMALL
@@ -135,8 +139,30 @@ class WeatherPageTest : OnWatch() {
         shot("days_end")
     }
 
+    /** As at the end of a tunnel. */
+    @Test fun aConnectionThatComesBackIsSoonNoticed() {
+        start(places = listOf(home), down = listOf("offline"))
+        compose.until { app.weather.status.value[home.id] == Status(problem = Problem.OFFLINE) }
+        compose.pass(5_000)
+        assertEquals(Status(problem = Problem.OFFLINE), app.weather.status.value[home.id])
+        web.down.clear()
+        val start = SystemClock.uptimeMillis()
+        compose.until { app.weather.reports.value[home.id]?.forecast != null }
+        val waited = SystemClock.uptimeMillis() - start
+        assertTrue("after $waited ms", waited < 17_000)
+        compose.onNodeWithText("47°").assertIsDisplayed()
+    }
+
+    /** One that has had enough for today is not helped by being asked four times a minute. */
+    @Test fun aBusyServiceIsLeftAlone() {
+        start(places = listOf(home), down = listOf("v1/forecast"))
+        compose.until { app.weather.status.value[home.id] == Status(problem = Problem.BUSY) }
+        compose.pass(50_000)
+        assertEquals(1, web.asked.count { "v1/forecast" in it })
+    }
+
     @Test fun withoutANetwork() {
-        start(places = listOf(home), down = "http")
+        start(places = listOf(home), down = listOf("http"))
         compose.until { app.weather.status.value[home.id]?.problem != null }
         compose.onNodeWithText(Problem.BUSY.label).assertIsDisplayed()
         assertInTheCircle(Problem.BUSY.label)
@@ -182,6 +208,25 @@ class WeatherPageTest : OnWatch() {
         scroll("Humidity")
         shot("small_details")
     }
+
+    /** Least of all the units that most people here have. */
+    private fun noFactEndsInDots(name: String) {
+        start()
+        for (fact in listOf("Humidity", "Air quality", "Pressure", "Sunrise")) {
+            scroll(fact)
+            assertEquals("around $fact", emptyList<String>(), compose.cutShort())
+            if (fact == "Pressure") shot(name)
+        }
+        compose.onNodeWithText("30.01 inHg").assertExists()
+    }
+
+    @Test fun theFacts() = noFactEndsInDots("facts")
+
+    @Config(qualifiers = SMALL)
+    @Test fun theFactsOnASmallWatch() = noFactEndsInDots("small_facts")
+
+    @Config(qualifiers = SMALL, fontScale = 1.24f)
+    @Test fun theFactsInLargeLetters() = noFactEndsInDots("small_large_facts")
 
     /** The largest letters a watch can be set to. */
     @Config(qualifiers = "$SMALL", fontScale = 1.24f)

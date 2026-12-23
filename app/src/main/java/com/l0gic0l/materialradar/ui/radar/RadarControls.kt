@@ -153,7 +153,7 @@ internal fun Switchable(title: String, note: String, icon: ImageVector, on: Bool
                     val style = MaterialTheme.typography.titleSmall
                     Text(title, style = style, autoSize = TextAutoSize.StepBased(11.sp, style.fontSize, 0.25.sp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
-                Text(note, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+                Text(note, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f), modifier = Modifier.padding(top = 2.dp))
             }
         }
     }

@@ -45,7 +45,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -177,6 +176,6 @@ private fun TimeChip(radar: RadarEngine, zone: ZoneId, modifier: Modifier) {
 @Composable
 private fun Credits(radar: RadarEngine, map: MapStyle, modifier: Modifier) {
     val from by remember(radar) { radar.state.map { it.credits }.distinctUntilChanged() }.collectAsState(emptyList())
-    Text((listOf(BaseMap.credit(map)) + from).joinToString(", "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    Text((listOf(BaseMap.credit(map)) + from).joinToString(", "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f), corner(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp))
 }

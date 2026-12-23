@@ -251,7 +251,13 @@ private val MaterialScope.high get() = deviceConfiguration.screenHeightDp.toFloa
 private val MaterialScope.letters get() = deviceConfiguration.fontScale.takeIf { it > 0 } ?: 1f
 
 /** How wide the round screen is at [y]. */
-private fun MaterialScope.chord(y: Float): Float = (high / 2).let { r -> 2 * sqrt((r * r - (r - y) * (r - y)).coerceAtLeast(0f)) }
+private fun MaterialScope.chord(y: Float): Float = across(high / 2, high / 2 - y)
+
+/** How wide something of that [height] can be that ends at [y], if its round ends are not to touch the edge of the screen. */
+private fun MaterialScope.shelf(y: Float, height: Float): Float = height + across((high - height) / 2, y - (high + height) / 2)
+
+/** How wide a circle of the radius [r] is at that distance from its middle. */
+private fun across(r: Float, off: Float): Float = 2 * sqrt((r * r - off * off).coerceAtLeast(0f))
 
 private fun MaterialScope.image(picture: ImageResource, id: String, width: ImageDimension, height: ImageDimension) = protoLayoutScope.basicImage(picture, width, height, protoLayoutResourceId = id)
 
@@ -268,11 +274,19 @@ private fun within(room: Float, line: LayoutElement): LayoutElement = box(line, 
 private fun MaterialScope.weather(place: Place, f: Forecast, alert: Alert?, t: Instant, paints: Paints): LayoutElement {
     val units = paints.known.units
     val now = f.nowAt(t)
-    val large = wide >= 210
-    val panel = 20 + 30 * letters + 10
-    val number = if (large) 60f else 50f
+    // Before version 1.200, on Wear OS 3, tiles leave more room above and below the letters.
+    val first = deviceConfiguration.rendererSchemaVersion.let { it.major == 1 && it.minor < 200 }
+    val leading = if (first) 1.33f else 1.18f
+    val (digits, size) = when {
+        first && letters > 1.1f -> Typography.NUMERAL_MEDIUM to 40
+        first || wide < 210 -> Typography.NUMERAL_LARGE to 50
+        else -> Typography.NUMERAL_EXTRA_LARGE to 60
+    }
+    val text = 14.4f * leading * letters
+    val number = size * leading
+    val panel = 4 + 25 * leading * letters + 20 + 6
     // Name, number and hours come first; what is left is for the lines between them.
-    val room = ((high * 0.87f - 16 * letters - number - panel - 4) / (16 * letters)).toInt()
+    val room = ((high * 0.92f - text - number - panel - 4) / text).toInt()
     val sky = if (alert == null) line(Condition.of(now.code).label(now.day), Typography.BODY_MEDIUM) else paints.colors.of(alert.severity).let { (ground, ink) ->
         box(line(alert.event, Typography.LABEL_SMALL, ink), modifier = LayoutModifier.background(ground.toArgb().argb).clip(10f).padding(horizontal = 8f, vertical = 0f))
     }
@@ -281,14 +295,12 @@ private fun MaterialScope.weather(place: Place, f: Forecast, alert: Alert?, t: I
         row(line("↑${units.temp(highest)}", Typography.LABEL_SMALL), spacer(width = dp(10f)), line("↓${units.temp(lowest)}", Typography.LABEL_SMALL))
     }
     val lines = listOfNotNull(within(wide * 0.94f, sky), more).take(room.coerceAtLeast(1))
-    // The shelf with the hours is as wide as it can be without its round ends touching the edge of the screen.
-    val end = (high + 16 * letters * (1 + lines.size) + number + 4 + panel) / 2
-    val shelf = chord(end - panel * 0.15f) + panel * 0.29f - 2 * SIDE
-    val count = (shelf / (33.5f * letters)).toInt().coerceIn(2, 4)
+    val shelf = shelf((high + text * (1 + lines.size) + number + 4 + panel) / 2, panel) - 2 * SIDE
+    val count = (shelf / (35f * letters)).toInt().coerceIn(2, 4)
     val hours = f.hoursFrom(t).drop(1).take(count)
     return column(
         within(chord(high * 0.09f) * 0.94f, line(place.name, Typography.TITLE_SMALL)),
-        line(units.temp(now.temp), if (large) Typography.NUMERAL_EXTRA_LARGE else Typography.NUMERAL_LARGE),
+        line(units.temp(now.temp), digits),
         *lines.toTypedArray(),
         spacer(height = dp(4f)),
         row(
@@ -308,7 +320,7 @@ private fun MaterialScope.weather(place: Place, f: Forecast, alert: Alert?, t: I
 
 /** Lets the hours stand out from the hills. */
 private const val SHELF = 0x66000000
-private const val SIDE = 12f
+private const val SIDE = 9f
 
 /** Between the days, at the ends of each, and for the symbol of its weather. */
 private const val GAP = 2f
@@ -321,10 +333,10 @@ private fun MaterialScope.days(place: Place, f: Forecast, t: Instant, paints: Pa
     val row = maxOf(if (wide >= 210) 28f else 25f, 18 * letters + 4)
     val head = 18 * letters
     // The day, its chance of rain, the lowest and the highest temperature: as wide as the longest of them.
-    val narrow = listOf(38f, 32f, 29f, 31f).map { it * letters }
+    val narrow = listOf(40f, 32f, 29f, 29f).map { it * letters }
     val rest = SYMBOL + 2 * END
-    /** How wide the last of so many rows can be, with its round ends close to the edge of the screen. */
-    fun room(count: Int) = chord((high + head + count * row) / 2 - row * 0.15f) + row * 0.29f
+    /** How wide the last of so many rows can be. */
+    fun room(count: Int) = shelf((high + head + count * row - GAP) / 2, row - GAP)
     // Without the chances if the letters are so large that they do not fit.
     val chances = room(3) >= narrow.sum() + rest
     val needed = if (chances) narrow.sum() else narrow.sum() - narrow[1]

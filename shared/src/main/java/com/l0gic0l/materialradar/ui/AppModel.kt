@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.l0gic0l.materialradar.data.Locator
 import com.l0gic0l.materialradar.data.Place
+import com.l0gic0l.materialradar.data.Problem
 import com.l0gic0l.materialradar.data.RadarPrefs
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.data.Weather
@@ -84,8 +85,10 @@ open class AppModel(
             weather.state.value.here?.let { weather.refresh(it) }
         }
         while (true) {
-            weather.state.value.current?.let { refresh(it) }
-            delay(60_000)
+            val place = weather.state.value.current
+            if (place != null) refresh(place).join()
+            // A connection may be back any moment, while a service that is busy is better left alone.
+            delay(if (place != null && weather.status.value[place.id]?.problem == Problem.OFFLINE) 15_000 else 60_000)
         }
     }
 

@@ -30,6 +30,7 @@ import com.l0gic0l.materialradar.ui.StandInLocator
 import com.l0gic0l.materialradar.ui.StandInMap
 import com.l0gic0l.materialradar.ui.StormWeb
 import com.l0gic0l.materialradar.ui.away
+import com.l0gic0l.materialradar.ui.cutShort
 import com.l0gic0l.materialradar.ui.far
 import com.l0gic0l.materialradar.ui.home
 import com.l0gic0l.materialradar.ui.until
@@ -41,6 +42,7 @@ import kotlin.math.hypot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -70,15 +72,15 @@ abstract class OnWatch {
     protected val opening = mutableStateOf<Opening?>(null)
     protected val still = UiPrefs(dynamicColor = false, radar = RadarPrefs(autoPlay = false))
 
-    protected fun start(prefs: UiPrefs = still, places: List<Place> = listOf(home, away, far), rain: String? = null, first: Opening? = null, down: String? = null, map: MapHost = StandInMap()) {
+    protected fun start(prefs: UiPrefs = still, places: List<Place> = listOf(home, away, far), rain: String? = null, first: Opening? = null, down: List<String> = emptyList(), map: MapHost = StandInMap()) {
         web = StormWeb(rain) { time.epochSecond }
-        if (down != null) web.down += down
+        web.down += down
         val clock = { time }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         app = AppModel(web, weatherOf(folder.root, prefs, web, places, scope, clock), locator, scope, Dispatchers.Main.immediate, clock, Fixtures.zone)
         opening.value = first
         compose.setContent { WatchShell(app, map, opening) }
-        if (places.isNotEmpty() && down == null) ready()
+        if (places.isNotEmpty() && down.isEmpty()) ready()
     }
 
     protected fun ready() = compose.until { app.weather.state.value.current?.id.let { app.weather.reports.value[it]?.forecast != null && app.weather.status.value[it]?.loading == false } }
@@ -96,9 +98,10 @@ abstract class OnWatch {
     protected fun tap(text: String) { compose.onNodeWithText(text).performClick(); compose.waitForIdle() }
     protected fun back() { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
 
-    /** Cut to the shape of the watch. */
+    /** Cut to the shape of the watch. Nothing written there may have to be guessed. */
     protected fun shot(name: String) {
         compose.waitForIdle()
+        assertEquals("cut short in $name", emptyList<String>(), compose.cutShort())
         compose.onAllNodes(isRoot()).onFirst().captureRoboImage("src/test/screenshots/wear_$name.png", RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(applyDeviceCrop = true)))
     }
 

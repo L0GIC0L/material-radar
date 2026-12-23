@@ -127,6 +127,19 @@ class WeatherTest {
         assertEquals(1, web.count("v1/forecast"))
     }
 
+    /** A page asks when it opens and so does the app itself, and a service that has just said no need not say it to both. */
+    @Test fun twoAtOnceAreRefusedOnce() = runTest {
+        val weather = weather()
+        web.down["v1/forecast"] = WebError(429)
+        repeat(3) { launch { weather.refresh(pittsburgh) } }
+        advanceUntilIdle()
+        assertEquals(1, web.count("v1/forecast"))
+        assertEquals(Status(problem = Problem.BUSY), weather.status.value["om1"])
+        // Who asks later gets an answer of their own.
+        weather.refresh(pittsburgh)
+        assertEquals(2, web.count("v1/forecast"))
+    }
+
     @Test fun onlyThePlacesItCoversAreSentToTheWeatherService() = runTest {
         val weather = weather()
         weather.refresh(berlin)

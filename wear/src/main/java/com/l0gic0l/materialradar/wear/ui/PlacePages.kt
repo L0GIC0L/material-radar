@@ -57,10 +57,12 @@ internal fun PlacesPage(app: AppModel, ways: Ways, locate: () -> Unit, find: () 
             FilledTonalButton(
                 { app.weather.select(p.id); ways.home() }, s.box, onLongClick = { ways.place(p) }, onLongClickLabel = "Move or remove", transformation = s.surface,
                 icon = { if (at != null) WeatherIcon(at.code, at.day, size = 28.dp) },
-                secondaryLabel = p.region.takeIf { it.isNotEmpty() }?.let { { Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis) } },
+                secondaryLabel = p.region.ifEmpty { if (p.isHere) "You are here" else null }?.let { {
+                    if (p.isHere) Icon(Icons.Rounded.NearMe, "Your location", Modifier.padding(end = 4.dp).size(12.dp).align(Alignment.CenterVertically))
+                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } },
             ) {
-                Text(p.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (p.isHere) Icon(Icons.Rounded.NearMe, "Your location", Modifier.size(14.dp))
+                Fitting(p.name, Modifier.weight(1f))
                 if (at != null) Text(units.temp(at.temp), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleMedium)
             }
         }

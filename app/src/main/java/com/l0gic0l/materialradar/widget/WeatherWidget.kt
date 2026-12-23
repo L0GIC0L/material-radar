@@ -52,6 +52,7 @@ import com.l0gic0l.materialradar.R
 import com.l0gic0l.materialradar.RadarApp
 import com.l0gic0l.materialradar.core.Condition
 import com.l0gic0l.materialradar.core.Units
+import com.l0gic0l.materialradar.data.Alert
 import com.l0gic0l.materialradar.data.Forecast
 import com.l0gic0l.materialradar.data.IconStyle
 import com.l0gic0l.materialradar.data.Place
@@ -67,7 +68,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** What the widget is about, gathered before it is drawn. */
-internal data class Facts(val place: Place?, val report: Report?, val prefs: UiPrefs, val units: Units, val setup: WidgetSetup, val now: Instant)
+internal data class Facts(val place: Place?, val report: Report?, val prefs: UiPrefs, val units: Units, val setup: WidgetSetup, val now: Instant) {
+    val alert get() = report?.alerts?.firstOrNull { it.activeAt(now) }
+}
 
 /** The weather of a place: now, and as many of the next hours and days as fit. */
 class WeatherWidget : GlanceAppWidget() {
@@ -97,8 +100,25 @@ private val MARGIN = 8.dp
 /** The part of the sky's height, from below, that words leave to the hills. */
 private const val HILLS = 0.1f
 
-/** The least height of the sky above the hours and the days: room for the place, how warm it is, and the weather or a warning. */
-private val Context.tile get() = ((9 + line(14f) * 2 + line(34f)) / (1 - HILLS)).dp
+/** All of a warning's name on one or two [lines] with letters of [size], the longest of which ends [end] dp from the left. */
+private class Name(val lines: Int, val size: Float, val end: Float)
+
+/**
+ * How the name of a warning fits in a sky [wide] dp across, beside its sign. Null if two lines are too few: its beginning
+ * does not tell it from a watch, so then there is only the sign, beside the weather.
+ */
+private fun Context.name(alert: Alert?, wide: Float): Name? {
+    val start = 14 + 14 + 4
+    val room = wide - start - 14
+    for (lines in 1..2) {
+        val size = fitting(alert?.event ?: return null, room, lines) ?: continue
+        return Name(lines, size, start + broken(alert.event, size, room).maxOf { width(it, size) })
+    }
+    return null
+}
+
+/** The least height of the sky above the hours and the days: room for the place, how warm it is, and [lines] for the weather or a warning. */
+private fun Context.tile(lines: Int) = ((9 + line(14f) * (1 + lines) + line(34f)) / (1 - HILLS)).dp
 
 @Composable
 internal fun WeatherWidgetContent(facts: Facts) {
@@ -128,9 +148,10 @@ internal fun WeatherWidgetContent(facts: Facts) {
                 val wide = size.width - MARGIN * 2
                 val room = size.height - MARGIN * 2
                 // The hours first, at least without their chance of rain, then the days if three of them fit; what is left goes to the sky.
+                val sky = context.tile(context.name(facts.alert, wide.value)?.lines ?: 1)
                 val least = (30 + context.line(12f) + context.line(14f)).dp
-                val hours = if (narrow || room < least + context.tile) 0.dp else min(least + context.line(11f).dp, room - context.tile)
-                val rest = room - hours - context.tile
+                val hours = if (narrow || room < least + sky) 0.dp else min(least + context.line(11f).dp, room - sky)
+                val rest = room - hours - sky
                 val days = if (rest >= ROW * s * 3) rest else 0.dp
                 Tile(facts, place, f, inks, DpSize(wide, room - hours - days), inner, stamp = !narrow)
                 if (hours > 0.dp) Hours(facts, f, inks, DpSize(wide, hours), GlanceModifier.fillMaxWidth().height(hours))
@@ -148,7 +169,7 @@ private fun Tile(facts: Facts, place: Place, f: Forecast, inks: Inks, size: DpSi
     val units = facts.units
     val now = remember(f, facts.now) { f.nowAt(facts.now) }
     val today = f.daysFrom(facts.now, 1).firstOrNull()
-    val alert = facts.report?.alerts?.firstOrNull { it.activeAt(facts.now) }
+    val alert = facts.alert
     val plain = facts.setup.plain
     val ink = if (plain) inks.of { onPrimaryContainer } else WHITE
     val night = context.night
@@ -162,16 +183,19 @@ private fun Tile(facts: Facts, place: Place, f: Forecast, inks: Inks, size: DpSi
     if (!single) room -= context.line(14f) + context.line(base)
     val says = !single && room >= context.line(14f)
     if (says) room -= context.line(14f)
+    val name = if (says) context.name(alert, size.width.value)?.takeIf { it.lines < 2 || room >= context.line(14f) } else null
+    if (name?.lines == 2) room -= context.line(14f)
     val spans = says && span != null && room >= context.line(13f)
     if (spans) room -= context.line(13f)
-    // The last third of the width belongs to the sun and the moon.
+    // The last third of the width belongs to the sun and the moon, unless a warning needs it.
+    val disc = !single && (name == null || name.end <= size.width.value * 0.66f)
     val large = if (single) listOf(28f, 24f, 20f, 16f).firstOrNull { context.line(it) <= height } ?: 12f
     else listOf(52f, 41f).firstOrNull { context.line(it) <= room + context.line(base) && 16 + context.width(units.temp(now.temp), it) <= size.width.value * 0.7f } ?: base
 
-    val sky = if (plain) null else remember(now, size, round, night, facts.prefs) {
+    val sky = if (plain) null else remember(now, size, round, night, facts.prefs, disc) {
         // A widget is drawn for up to four sizes at once, which share what Android allows. A fifth is left for the rest.
         val fine = sqrt(Widgets.limit(context) / 5 / (4 * size.width.value * size.height.value))
-        skyPicture(SkyState.of(now, place.at, f.zoneId, facts.now), if (night) inks.dark else inks.light, night, size, Density(minOf(density, fine)), round, disc = !single).asAndroidBitmap()
+        skyPicture(SkyState.of(now, place.at, f.zoneId, facts.now), if (night) inks.dark else inks.light, night, size, Density(minOf(density, fine)), round, disc = disc).asAndroidBitmap()
     }
     val label = Condition.of(now.code).label(now.day)
 
@@ -199,8 +223,8 @@ private fun Tile(facts: Facts, place: Place, f: Forecast, inks: Inks, size: DpSi
             }
             Text(units.temp(now.temp), style = words(ink, large, bold = true), maxLines = 1)
             if (says) Row(verticalAlignment = Alignment.CenterVertically) {
-                if (alert != null) Sign(null, ink, GlanceModifier.padding(end = 4.dp))
-                Text(alert?.event ?: label, style = words(ink, 14f), maxLines = 1)
+                if (alert != null) Sign(alert.event.takeIf { name == null }, ink, GlanceModifier.padding(end = 4.dp))
+                Text(if (alert != null && name != null) alert.event else label, style = words(ink, name?.size ?: 14f), maxLines = name?.lines ?: 1)
             }
             if (spans) Text(span!!, style = words(ink, 13f), maxLines = 1)
         }

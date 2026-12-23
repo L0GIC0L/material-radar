@@ -6,18 +6,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
@@ -28,6 +33,8 @@ import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
+import androidx.wear.compose.material3.LocalContentColor
+import androidx.wear.compose.material3.LocalTextStyle
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.RadioButton
 import androidx.wear.compose.material3.ScreenScaffold
@@ -85,7 +92,7 @@ internal fun TransformingLazyColumnScope.button(
         onClick, s.box, onLongClick = onLong?.second, onLongClickLabel = onLong?.first, enabled = enabled, colors = colors?.invoke() ?: ButtonDefaults.filledTonalButtonColors(), transformation = s.surface,
         icon = icon?.let { { Icon(it, null, Modifier.size(ButtonDefaults.IconSize)) } },
         secondaryLabel = about?.let { { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
-    ) { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    ) { Text(label, maxLines = 3, overflow = TextOverflow.Ellipsis) }
 }
 
 internal fun TransformingLazyColumnScope.switch(label: String, about: String?, on: Boolean, icon: ImageVector? = null, onChange: (Boolean) -> Unit) = item(label) {
@@ -100,3 +107,8 @@ internal fun TransformingLazyColumnScope.radio(label: String, about: String? = n
     val s = shrinking()
     RadioButton(on, onSelect, s.box, transformation = s.surface, icon = sample?.let { { it() } }, secondaryLabel = about?.let { { Text(it, maxLines = 3, overflow = TextOverflow.Ellipsis) } }) { Text(label, maxLines = 2, overflow = TextOverflow.Ellipsis) }
 }
+
+/** A line that rather gets smaller than ends in dots: half a name or a number without its unit is worth little. */
+@Composable
+internal fun Fitting(text: String, modifier: Modifier = Modifier, style: TextStyle = LocalTextStyle.current, color: Color = LocalContentColor.current) =
+    BasicText(text, modifier, style.copy(color = color), maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(8.sp, style.fontSize, 0.5.sp))

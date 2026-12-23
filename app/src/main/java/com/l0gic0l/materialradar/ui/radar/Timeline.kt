@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.l0gic0l.materialradar.radar.LegendBar
 import com.l0gic0l.materialradar.radar.LoopState
 import com.l0gic0l.materialradar.radar.Mode
@@ -240,7 +242,8 @@ internal fun LegendRow(bars: List<LegendBar>, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         for (bar in bars) {
             val single = bar.ticks.isNotEmpty()
-            Column(Modifier.weight(1f)) {
+            // The longer a name, the longer its bar, and with large letters it rather gets smaller than loses some.
+            Column(Modifier.weight(bar.name.length.coerceAtLeast(9).toFloat())) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (single) Text(bar.name, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, modifier = Modifier.padding(end = 8.dp))
                     Canvas(Modifier.weight(1f).height(8.dp)) {
@@ -250,7 +253,8 @@ internal fun LegendRow(bars: List<LegendBar>, modifier: Modifier = Modifier) {
                 if (single) {
                     TickRow(bar)
                 } else {
-                    Text(bar.name, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                    val style = MaterialTheme.typography.labelMedium
+                    Text(bar.name, style = style, autoSize = TextAutoSize.StepBased(8.sp, style.fontSize, 0.25.sp), color = scheme.onSurfaceVariant, maxLines = 1, softWrap = false, modifier = Modifier.padding(top = 2.dp))
                 }
             }
         }

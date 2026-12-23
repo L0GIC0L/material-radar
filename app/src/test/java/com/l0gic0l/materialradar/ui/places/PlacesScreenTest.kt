@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialradar.ui.cutShort
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.data.Place
 import com.l0gic0l.materialradar.data.UiPrefs
@@ -77,7 +78,12 @@ class PlacesScreenTest {
         compose.waitForIdle()
     }
 
-    private fun shot(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/places_$name.png")
+    /** Nothing written there may have to be guessed. */
+    private fun shot(name: String) {
+        assertEquals("cut short in $name", emptyList<String>(), compose.cutShort())
+        compose.onRoot().captureRoboImage("src/test/screenshots/places_$name.png")
+    }
+
     private fun look(name: String) { compose.onNodeWithContentDescription("City or ZIP code").performTextInput(name) }
     private fun search() = "geocoding".let { g -> web.asked.count { g in it } }
     private fun move(name: String, how: String) = compose.runOnUiThread { compose.onNodeWithContentDescription("Move $name").fetchSemanticsNode().config[SemanticsActions.CustomActions].first { it.label == how }.action() }

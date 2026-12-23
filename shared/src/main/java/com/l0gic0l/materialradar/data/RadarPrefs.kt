@@ -24,7 +24,7 @@ enum class Overlay(val label: String, val note: String) {
     LIGHTNING("Lightning", "Strikes in the last 15 minutes"),
     WIND("Wind", "Moving air, as particles"),
     STATIONS("Temperatures", "Measured at airports"),
-    REPORTS("Storm reports", "Hail, wind and snow of the last day"),
+    REPORTS("Storm reports", "Hail, wind, snow of the last day"),
     OUTLOOK("Storm outlook", "Severe weather risk for today"),
     FRONTS("Fronts", "Fronts, highs and lows"),
     TROPICAL("Hurricanes", "Tracks and forecast cones"),

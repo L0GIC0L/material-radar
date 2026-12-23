@@ -42,8 +42,8 @@ class FakeRadar(private val now: () -> Long) : Web {
 
     override suspend fun bytes(url: String, maxAge: Int): ByteArray {
         delay(200)
-        down.firstOrNull { it in url }?.let { throw if (it == "offline") IOException() else WebError(503) }
         if ("offline" in down) throw IOException()
+        if (down.any { it in url }) throw WebError(503)
         fun size(name: String) = Regex("[?&]$name=(\\d+)").find(url)!!.groupValues[1].toInt()
         val text = when {
             "GetCapabilities" in url && "/geoserver/conus/" in url -> layers("conus_bref_qcd", "conus_cref_qcd", "conus_neet_v18", times = times(120, 60, late))

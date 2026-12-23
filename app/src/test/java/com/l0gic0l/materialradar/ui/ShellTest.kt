@@ -90,7 +90,12 @@ abstract class InShell {
     }
     protected fun boundsOf(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
 
-    protected fun shot(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/app_$name.png")
+    /** Nothing written there may have to be guessed. */
+    protected fun shot(name: String) {
+        assertEquals("cut short in $name", emptyList<String>(), compose.cutShort())
+        compose.onRoot().captureRoboImage("src/test/screenshots/app_$name.png")
+    }
+
     protected fun tab(name: String) = compose.onNode(hasText(name) and isSelectable())
     protected fun go(name: String) { tab(name).performClick(); compose.waitForIdle() }
     protected fun back() { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
