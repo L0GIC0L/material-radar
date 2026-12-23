@@ -58,6 +58,13 @@ or later, `material-radar-wear.apk` for watches with Wear OS 3 or later
 
 The app for Wear OS works by itself: it needs neither the phone nor Google's services.
 
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/wearScreenshots/1.png" width="24%" alt="A round watch with the weather of Baton Rouge: 63 degrees and mostly sunny under a blue sky">
+  <img src="fastlane/metadata/android/en-US/images/wearScreenshots/2.png" width="24%" alt="The radar over Pittsburgh out to the edge of the watch, with rain moving in from the west and the timeline along the rim">
+  <img src="fastlane/metadata/android/en-US/images/wearScreenshots/3.png" width="24%" alt="A tile with the next five days: chance of rain, low and high">
+  <img src="fastlane/metadata/android/en-US/images/wearScreenshots/4.png" width="24%" alt="A watch face with temperature, chance of rain, wind and UV index">
+</p>
+
 - The weather under the same living sky, a page for each place: the rain of the next two hours, 48 hours, two weeks, warnings and details.
 - The radar out to the round edge, gliding like the one on the phone, with its loop along the rim. A finger moves the map, the crown zooms, and holding a point asks what is there.
 - Three tiles: the weather, the next days, and the radar.
