@@ -96,7 +96,7 @@ class Mosaic(private val region: Region, private val product: Product) : RadarSo
     }
 
     override val name get() = "NOAA"
-    override val credit get() = "NOAA/NWS radar"
+    override val credit get() = "NOAA"
     override val scale get() = when (product) { Product.TYPE -> Scale.TYPED; Product.TOPS -> Scale.KFT; else -> Scale.DBZ }
     override val levels get() = 3..8
     private val layer = "${region.id}_" + when (product) { Product.TYPE, Product.REFLECTIVITY -> "bref_qcd"; Product.COMPOSITE -> "cref_qcd"; Product.TOPS -> "neet_v18" }
@@ -128,7 +128,7 @@ class Station(val id: String, val velocity: Boolean) : RadarSource {
     private val layer = "${site}_sr_" + if (velocity) "bvel" else "bref"
     private val base = "https://opengeo.ncep.noaa.gov/geoserver/$site/$layer/ows"
     override val name get() = id
-    override val credit get() = "NOAA/NWS radar $id"
+    override val credit get() = "NOAA"
     override val scale get() = if (velocity) Scale.KNOTS else Scale.DBZ
     override val levels get() = 5..10
 
@@ -166,7 +166,7 @@ class RainViewer : RadarSource {
 /** The radar of the next 18 hours, as NOAA's HRRR model computes it every hour. */
 class Hrrr(private val typed: Boolean) : RadarSource {
     override val name get() = "HRRR"
-    override val credit get() = "HRRR forecast via Iowa Environmental Mesonet"
+    override val credit get() = "IEM"
     override val scale get() = if (typed) Scale.TYPED else Scale.DBZ
 
     /** The model's squares are three kilometers wide. */
@@ -188,7 +188,7 @@ class Hrrr(private val typed: Boolean) : RadarSource {
 /** Radar of the lower 48 states at any time since 2010, in steps of five minutes. */
 class Archive(private val from: Instant, private val minutes: Int) : RadarSource {
     override val name get() = "Archive"
-    override val credit get() = "NWS radar archive, Iowa Environmental Mesonet"
+    override val credit get() = "NOAA, IEM"
     override val scale get() = Scale.DBZ
     override val levels get() = 3..8
 
@@ -215,7 +215,7 @@ class Satellite(private val kind: SatelliteKind, private val americas: Boolean) 
     private val layer = if (americas) when (kind) { SatelliteKind.VISIBLE -> "goes_visible_imagery"; SatelliteKind.VAPOR -> "goes_water_vapor_imagery"; else -> "goes_longwave_imagery" }
     else when (kind) { SatelliteKind.VISIBLE -> "global_visible_imagery_mosaic"; SatelliteKind.VAPOR -> "global_water_vapor_imagery_mosaic"; else -> "global_longwave_imagery_mosaic" }
     override val name get() = if (americas) "GOES" else "Satellites"
-    override val credit get() = "NOAA nowCOAST satellites"
+    override val credit get() = "NOAA"
     override val scale get() = if (kind == SatelliteKind.VAPOR) Scale.VAPOR else Scale.CLOUDS
     override val levels get() = 2..6
     override val grid get() = 128
@@ -235,7 +235,7 @@ class Satellite(private val kind: SatelliteKind, private val americas: Boolean) 
 /** Where lightning struck in the last quarter of an hour. */
 class Lightning : RadarSource {
     override val name get() = "Lightning"
-    override val credit get() = "Lightning density: NOAA nowCOAST"
+    override val credit get() = "NOAA"
     override val scale get() = Scale.STRIKES
     override val levels get() = 2..7
     override val grid get() = 128

@@ -1,6 +1,7 @@
 package com.l0gic0l.materialradar.ui.theme
 
 import android.os.Build
+import android.text.format.DateFormat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -26,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import com.l0gic0l.materialradar.data.Contrast
 import com.l0gic0l.materialradar.data.MotionStyle
 import com.l0gic0l.materialradar.data.PaletteStyle
+import com.l0gic0l.materialradar.core.Units
 import com.l0gic0l.materialradar.data.UiPrefs
+import java.util.Locale
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF3A5BA9),
@@ -67,7 +70,10 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 /** The app's theme as set in Settings, for the whole app. */
 @Composable
 fun RadarTheme(prefs: UiPrefs, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalPrefs provides prefs) {
+    val context = LocalContext.current
+    val locale = LocalConfiguration.current.locales[0]
+    val units = remember(prefs, locale) { prefs.units(locale, DateFormat.is24HourFormat(context)) }
+    CompositionLocalProvider(LocalPrefs provides prefs, LocalUnits provides units) {
         RadarTheme(
             mode = prefs.theme, dynamicColor = prefs.dynamicColor, pureBlack = prefs.pureBlack, accentHue = prefs.accentHue,
             palette = prefs.palette, contrast = prefs.contrast, corners = prefs.corners.factor, bouncy = prefs.motion == MotionStyle.BOUNCY,
@@ -104,7 +110,7 @@ fun RadarTheme(
         }
         finished(base, dark, pureBlack, palette, contrast)
     }
-    CompositionLocalProvider(LocalCorners provides corners, LocalDark provides dark) {
+    CompositionLocalProvider(LocalCorners provides corners, LocalDark provides dark, LocalScheme provides scheme) {
         MaterialTheme(
             colorScheme = animateColorScheme(scheme),
             motionScheme = if (bouncy) MotionScheme.expressive() else MotionScheme.standard(),
@@ -132,8 +138,14 @@ val LocalCorners = staticCompositionLocalOf { 1f }
 /** Whether the dark theme is on, whoever chose it. */
 val LocalDark = staticCompositionLocalOf { false }
 
-/** The preferences, for parts far below the view model: backgrounds, badges, units. */
+/** The preferences, for parts far below the view model: backgrounds, badges. */
 val LocalPrefs = staticCompositionLocalOf { UiPrefs() }
+
+/** The units and the clock everything is written in. */
+val LocalUnits = staticCompositionLocalOf { Units.forLocale(Locale.US, false) }
+
+/** The colors the theme has or is fading to, for what is too much work to do again for every step of the way. */
+val LocalScheme = staticCompositionLocalOf<ColorScheme> { LightColors }
 
 /** A rounded corner of [size], scaled by the Corners setting. */
 @Composable

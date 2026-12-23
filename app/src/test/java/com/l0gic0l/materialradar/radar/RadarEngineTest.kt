@@ -231,6 +231,17 @@ class RadarEngineTest {
         assertTrue(engine.state.value.loaded.isNotEmpty())
     }
 
+    @Test fun afterAFailureItAsksAgainSoon() = runTest {
+        val engine = engine()
+        web.down += "offline"
+        wait(5)
+        assertEquals(Problem.OFFLINE, engine.state.value.problem)
+        web.down.clear()
+        wait(20)
+        assertNull("nobody wants to wait a minute for it", engine.state.value.problem)
+        assertEquals((0..12).toSet(), engine.state.value.loaded)
+    }
+
     @Test fun playsInALoopAndSkipsWhatIsMissing() = runTest {
         val engine = engine(RadarPrefs(autoPlay = true, ahead = LookAhead.OFF))
         wait(6)

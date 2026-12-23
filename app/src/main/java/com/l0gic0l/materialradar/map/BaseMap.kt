@@ -46,11 +46,11 @@ object BaseMap {
     const val ALERTS = "alerts"
     const val NOTHING = """{"type":"FeatureCollection","features":[]}"""
 
-    /** What must be named on the map. */
-    fun credit(style: MapStyle): String = when (style) {
-        MapStyle.SATELLITE -> "© OpenStreetMap, Sentinel-2 cloudless by EOX"
-        MapStyle.TERRAIN -> "© OpenStreetMap, Terrain Tiles"
-        else -> "© OpenStreetMap"
+    /** Whom the map itself has to name. The page about the app has them all in full. */
+    fun credit(style: MapStyle): String = "© OpenMapTiles © OpenStreetMap" + when (style) {
+        MapStyle.SATELLITE -> ", EOX, Copernicus"
+        MapStyle.TERRAIN -> ", Terrain Tiles"
+        else -> ""
     }
 
     fun json(style: MapStyle, c: MapColors): String {

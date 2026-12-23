@@ -240,9 +240,13 @@ class RadarEngine(
         if (!active || view == null) return
         loader = scope.launch {
             delay(wait)
+            var again = AGAIN
             while (true) {
                 load()
-                delay(NEWS)
+                // A lost connection is often back at once; a service that is down gets more and more time.
+                if (_state.value.problem == null) again = AGAIN
+                delay(if (_state.value.problem == null) NEWS else again)
+                again = minOf(again * 2, NEWS)
             }
         }
     }
@@ -402,6 +406,9 @@ class RadarEngine(
 
         /** Milliseconds between two looks for new pictures. */
         const val NEWS = 60_000L
+
+        /** The first wait after a failure. */
+        const val AGAIN = 10_000L
 
         /** Seconds without a new picture after which a service counts as down. */
         const val ASLEEP = 2700L

@@ -9,7 +9,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -26,7 +26,7 @@ fun WindLayer(field: WindField, state: MapState, color: Color, moving: Boolean, 
     if (moving) {
         LaunchedEffect(Unit) {
             var last = 0L
-            while (true) withFrameNanos { now ->
+            while (true) withInfiniteAnimationFrameNanos { now ->
                 val seconds = if (last == 0L) 0f else ((now - last) / 1e9f).coerceAtMost(0.05f)
                 last = now
                 state.size?.let { drift.step(wind, state.eye, it.width.value, it.height.value, seconds) }

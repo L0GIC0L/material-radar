@@ -66,6 +66,10 @@ class RadarModel(
     var site by mutableStateOf<Site?>(null)
         private set
 
+    /** The storm of the past that is being looked back at, if it is one with a name. */
+    var storm by mutableStateOf<GreatStorm?>(null)
+        private set
+
     private var setup: Setup? = null
     private var asking: Job? = null
 
@@ -118,11 +122,12 @@ class RadarModel(
         map.go(place.at, maxOf(map.eye.zoom, NEAR))
     }
 
-    fun live() { site = null; engine.show(Mode.Live) }
+    fun live() { site = null; storm = null; engine.show(Mode.Live) }
 
     fun look(through: Site, velocity: Boolean = false) {
         dismiss()
         site = through
+        storm = null
         engine.show(Mode.Site(through.id, velocity))
         if (map.eye.center.distanceTo(through.at) > 250_000 || map.eye.zoom < 6) map.go(through.at, maxOf(map.eye.zoom, NEAR))
     }
@@ -133,11 +138,13 @@ class RadarModel(
     fun replay(from: Instant) {
         dismiss()
         site = null
+        storm = null
         engine.show(Mode.Past(from))
     }
 
     fun replay(storm: GreatStorm) {
         replay(storm.from)
+        this.storm = storm
         map.go(storm.at, storm.zoom)
     }
 
