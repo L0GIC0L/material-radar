@@ -49,9 +49,6 @@ internal object AlertWords {
         fun say(t: Long) = Instant.ofEpochSecond(t).atZone(zone).let { (if (it.toLocalDate() == now.atZone(zone).toLocalDate()) "" else DAY.format(it)) + units.time(it) }
         return if (a.from <= now.epochSecond) "Until ${say(a.until)}" else "From ${say(a.from)} to ${say(a.until)}"
     }
-
-    /** The bulletin without the line breaks that were made for a teleprinter; its paragraphs and lists stay. */
-    fun flow(text: String): String = text.trim().split(Regex("\\n\\s*\\n")).joinToString("\n\n") { it.trim().replace(Regex("\\n(?!\\s*[-*•])\\s*"), " ") }
 }
 
 /** As many as are shown before one has to ask for the rest. */
@@ -95,8 +92,8 @@ internal fun AlertCard(a: Alert, now: Instant, zone: ZoneId, shape: Shape) {
             }
             AnimatedVisibility(open) {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (a.instruction.isNotBlank()) Text(AlertWords.flow(a.instruction), style = type.bodyMedium, fontWeight = FontWeight.Bold)
-                    if (a.text.isNotBlank()) Text(AlertWords.flow(a.text), style = type.bodyMedium)
+                    if (a.instruction.isNotBlank()) Text(a.instruction, style = type.bodyMedium, fontWeight = FontWeight.Bold)
+                    if (a.text.isNotBlank()) Text(a.text, style = type.bodyMedium)
                     if (a.area.isNotBlank()) Text("For ${a.area}", style = type.bodySmall)
                     if (a.sender.isNotBlank()) Text("From ${a.sender}", style = type.bodySmall)
                 }

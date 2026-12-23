@@ -16,7 +16,16 @@ object Words {
     /** Gusts worth a warning, in m/s. */
     private const val STORMY = 13.5
 
-    data class Rain(val title: String, val dry: Boolean, /** Seconds from now until it changes; null when it does not. */ val until: Long? = null, val snow: Boolean = false)
+    data class Rain(
+        val title: String,
+        /** As far as the forecast goes. */
+        val dry: Boolean,
+        /** It has begun already. */
+        val falling: Boolean = false,
+        /** Seconds from now until it starts or stops; null when it does not. */
+        val until: Long? = null,
+        val snow: Boolean = false,
+    )
 
     fun versusYesterday(f: Forecast, t: Instant, units: Units): String? {
         val then = f.aDayBefore(t) ?: return null
@@ -39,9 +48,9 @@ object Words {
         val kind = if (snow) "Snow" else "Rain"
         if (first == 0) {
             // A dry quarter of an hour in the middle is a pause, not the end.
-            val end = wet.indices.firstOrNull { i -> !wet[i] && !wet.getOrElse(i + 1) { false } } ?: return Rain("$kind for the next $ahead or more", dry = false, snow = snow)
+            val end = wet.indices.firstOrNull { i -> !wet[i] && !wet.getOrElse(i + 1) { false } } ?: return Rain("$kind for the next $ahead or more", dry = false, falling = true, snow = snow)
             val left = steps[end].time - s
-            return Rain(if (left < 8 * 60) "$kind is about to stop" else "$kind stops in about ${minutes(left)}", dry = false, until = left, snow = snow)
+            return Rain(if (left < 8 * 60) "$kind is about to stop" else "$kind stops in about ${minutes(left)}", dry = false, falling = true, until = left, snow = snow)
         }
         val wait = steps[first].time - s
         val peak = steps.drop(first).take(4).maxOf { it.rain }

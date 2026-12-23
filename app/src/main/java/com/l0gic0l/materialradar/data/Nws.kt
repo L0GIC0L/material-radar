@@ -27,6 +27,8 @@ data class Alert(
     val until: Long,
     /** Seen or likely, rather than possible; a watch is not urgent, a warning is. */
     val urgent: Boolean = false,
+    /** Stays the same while the warning is renewed and changed, which gives it a new [id] each time. */
+    val key: String = id,
 ) {
     fun activeAt(t: java.time.Instant) = t.epochSecond <= until
 
@@ -52,12 +54,21 @@ object Nws {
         Alert(
             id = word("id"), event = word("event").ifEmpty { return@mapNotNull null }, severity = Severity.entries.firstOrNull { it.name.equals(word("severity"), ignoreCase = true) } ?: Severity.UNKNOWN,
             headline = word("headline"), text = reflow(word("description")), instruction = reflow(word("instruction")), area = word("areaDesc"), sender = word("senderName"),
-            from = time("onset") ?: time("effective") ?: 0, until = time("ends") ?: time("expires") ?: Long.MAX_VALUE, urgent = word("urgency") == "Immediate",
+            from = time("onset") ?: time("effective") ?: 0, until = time("ends") ?: time("expires") ?: Long.MAX_VALUE, urgent = word("urgency") == "Immediate", key = number(p) ?: word("id"),
         )
     }
 
-    /** Bulletins come in lines of at most 69 letters; this joins them into paragraphs. */
-    fun reflow(text: String): String = text.trim().split(Regex("\n\\s*\n")).joinToString("\n\n") { it.trim().replace(Regex("\\s*\n\\s*(?!\\* )"), " ") }
+    /** Office, kind and number of a warning, like "KPBZ.SV.W.0012": the same from the first bulletin to the last. */
+    private fun number(p: JsonObject): String? {
+        val codes = ((p["parameters"] as? JsonObject)?.get("VTEC") as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.trim('/')?.split('.') }.filter { it.size > 6 }
+        return (codes.firstOrNull { it[1] !in ENDED } ?: codes.firstOrNull())?.subList(2, 6)?.joinToString(".")
+    }
+
+    /** Cancelled, expired, or replaced by something stronger. */
+    private val ENDED = setOf("CAN", "EXP", "UPG")
+
+    /** Bulletins come in lines of at most 69 letters; this joins them into paragraphs, and leaves lists as they are. */
+    fun reflow(text: String): String = text.trim().split(Regex("\n\\s*\n")).joinToString("\n\n") { it.trim().replace(Regex("[ \t]*\n(?!\\s*[-*•] )\\s*"), " ") }
 
     /** City and state nearest to a point, or null outside the US. */
     fun parsePointName(text: String): Pair<String, String>? {

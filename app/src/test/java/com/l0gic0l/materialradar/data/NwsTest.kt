@@ -26,6 +26,9 @@ class NwsTest {
         assertFalse(text, "building\naway" in text)
         assertTrue(text, "building away from windows" in text)
         assertEquals("One two.\n\n* Three four", Nws.reflow("One\ntwo.\n\n* Three\nfour"))
+        assertEquals("One\n\nTwo", Nws.reflow("One\n\n\n\nTwo\n"))
+        assertEquals("Locations include:\n- Pittsburgh\n- Butler", Nws.reflow("Locations include:\n- Pittsburgh\n- Butler"))
+        assertEquals("Locations include:\n  * Pittsburgh\n  * Butler", Nws.reflow("Locations include:\n  * Pittsburgh\n  * Butler"))
     }
 
     @Test fun worstFirst() {

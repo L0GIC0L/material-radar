@@ -39,14 +39,6 @@ class CardWordsTest {
         assertEquals("From 10:00 PM to Wed 1:00 AM", AlertWords.span(alert("2026-12-23T03:00:00Z", "2026-12-23T06:00:00Z"), now, zone, Fixtures.us))
     }
 
-    /** The weather service breaks its lines after 69 letters; a screen has other widths. */
-    @Test fun bulletinsFlow() {
-        assertEquals("* WHAT...Heavy snow expected. Total snow\u00a0accumulations of 5 to 8 inches.\n\n* WHERE...Portions of western Pennsylvania.".replace('\u00a0', ' '),
-            AlertWords.flow("* WHAT...Heavy snow expected. Total snow\naccumulations of 5 to 8 inches.\n\n* WHERE...Portions of western\nPennsylvania."))
-        assertEquals("One\n\nTwo", AlertWords.flow("One\n\n\n\nTwo\n"))
-        assertEquals("Locations include:\n- Pittsburgh\n- Butler", AlertWords.flow("Locations include:\n- Pittsburgh\n- Butler"))
-    }
-
     @Test fun sayWhatTheSunDoes() {
         val zone = ZoneId.of("America/New_York")
         val at = LatLon(40.44, -80.0)

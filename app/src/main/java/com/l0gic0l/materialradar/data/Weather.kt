@@ -123,16 +123,17 @@ class Weather(
 
     /**
      * Brings the weather of [place] up to date, as far as it is old enough to have changed. What cannot be
-     * fetched stays as it was. With [force] only the last minute counts as new.
+     * fetched stays as it was. With [force] only the last minute counts as new; the forecast may be [every]
+     * seconds old, at least.
      */
-    suspend fun refresh(place: Place, force: Boolean = false) {
+    suspend fun refresh(place: Place, force: Boolean = false, every: Int = FORECAST_AGE) {
         lock(place.id).withLock {
             val old = _reports.value[place.id]?.takeIf { it.at.distanceTo(place.at) <= SAME_AREA }
             val saved = _state.value.pages.any { it.id == place.id }
             val t = clock().epochSecond
             fun due(at: Long?, age: Int) = at == null || at > t + 60 || t - at >= if (force) minOf(age, FORCED) else age
             val model = _state.value.prefs.model
-            val wantForecast = old?.model != model || due(old.forecast?.fetchedAt, FORECAST_AGE)
+            val wantForecast = old?.model != model || due(old.forecast?.fetchedAt, maxOf(every, FORECAST_AGE))
             val wantAir = due(old?.airAt, AIR_AGE)
             val wantAlerts = Nws.covers(place.at) && due(old?.alertsAt, ALERTS_AGE)
             if (!wantForecast && !wantAir && !wantAlerts) return
@@ -162,7 +163,7 @@ class Weather(
         }
     }
 
-    suspend fun refreshAll(force: Boolean = false) = coroutineScope { _state.value.pages.map { async { refresh(it, force) } }.awaitAll() }
+    suspend fun refreshAll(force: Boolean = false, every: Int = FORECAST_AGE) = coroutineScope { _state.value.pages.map { async { refresh(it, force, every) } }.awaitAll() }
 
     /** A forecast for anywhere, without keeping it. */
     suspend fun lookUp(at: LatLon): Forecast = OpenMeteo.parseForecast(web.text(OpenMeteo.forecastUrl(at, _state.value.prefs.model), maxAge = FORECAST_AGE), clock())

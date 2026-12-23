@@ -1,5 +1,6 @@
 package com.l0gic0l.materialradar.ui.theme
 
+import android.content.Context
 import android.os.Build
 import android.text.format.DateFormat
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -104,11 +105,7 @@ fun RadarTheme(
     }
     val context = LocalContext.current
     val scheme = remember(dark, dynamicColor, pureBlack, accentHue, palette, contrast, context, LocalConfiguration.current) {
-        val base = when {
-            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            else -> builtInScheme(dark, accentHue)
-        }
-        finished(base, dark, pureBlack, palette, contrast)
+        finished(if (dynamicColor) wallpaperScheme(context, dark) ?: builtInScheme(dark, accentHue) else builtInScheme(dark, accentHue), dark, pureBlack, palette, contrast)
     }
     CompositionLocalProvider(LocalCorners provides corners, LocalDark provides dark, LocalScheme provides scheme) {
         MaterialTheme(
@@ -123,11 +120,21 @@ fun RadarTheme(
 private fun finished(base: ColorScheme, dark: Boolean, pureBlack: Boolean, palette: PaletteStyle, contrast: Contrast): ColorScheme =
     base.styled(palette, dark).let { if (dark && pureBlack) it.blackened() else it }.contrasted(contrast, dark)
 
+/** Null where the phone has no colours to give. */
+private fun wallpaperScheme(context: Context, dark: Boolean): ColorScheme? =
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null else if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+
 /** The colours [prefs] would give without those of the wallpaper, for a picture of a look. */
-internal fun schemeOf(prefs: UiPrefs, systemDark: Boolean): ColorScheme {
-    val dark = prefs.theme == ThemeMode.DARK || prefs.theme == ThemeMode.SYSTEM && systemDark
-    return finished(builtInScheme(dark, prefs.accentHue), dark, prefs.pureBlack, prefs.palette, prefs.contrast)
+internal fun schemeOf(prefs: UiPrefs, systemDark: Boolean): ColorScheme = schemeOf(null, prefs, systemDark)
+
+/** The colours [prefs] give, for what the app shows outside of its own screen. */
+internal fun schemeOf(context: Context?, prefs: UiPrefs, systemDark: Boolean): ColorScheme {
+    val dark = prefs.isDark(systemDark)
+    val base = context?.takeIf { prefs.dynamicColor }?.let { wallpaperScheme(it, dark) } ?: builtInScheme(dark, prefs.accentHue)
+    return finished(base, dark, prefs.pureBlack, prefs.palette, prefs.contrast)
 }
+
+internal fun UiPrefs.isDark(systemDark: Boolean) = theme == ThemeMode.DARK || theme == ThemeMode.SYSTEM && systemDark
 
 /** The app's own colours, turned to an accent, for phones without wallpaper colours or with them switched off. */
 internal fun builtInScheme(dark: Boolean, accentHue: Float): ColorScheme = (if (dark) DarkColors else LightColors).rotateHue(accentHue)
