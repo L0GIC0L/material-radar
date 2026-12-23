@@ -57,6 +57,8 @@ data class LoopState(
     val slots: List<Slot> = emptyList(),
     /** The slots whose picture is there for what the map shows. */
     val loaded: Set<Int> = emptySet(),
+    /** Those that have something to show in the middle of the map: their own picture, or one that stands in for it. */
+    val seen: Set<Int> = emptySet(),
     val index: Int = 0,
     /** The last slot that was measured; what follows is a forecast. */
     val newest: Int = -1,
@@ -67,6 +69,8 @@ data class LoopState(
     val credits: List<String> = emptyList(),
     val scale: Scale = Scale.TYPED,
     val mode: Mode = Mode.Live,
+    /** Goes up whenever there may be something else to read from the pictures: one came or failed, they show another part of the world, or have other colors. */
+    val edition: Int = 0,
 ) {
     val slot: Slot? get() = slots.getOrNull(index)
 }
@@ -174,7 +178,7 @@ class RadarEngine(
         val repaint = tones != this.tones || prefs.colors != old.colors || prefs.hideWeak != old.hideWeak
         this.prefs = prefs
         this.tones = tones
-        if (repaint) luts.clear()
+        if (repaint) { luts.clear(); readAgain() }
         if (plan == null) startsPlaying = prefs.autoPlay else if (prefs.autoPlay != old.autoPlay) if (prefs.autoPlay) play() else pause()
         fun part(p: RadarPrefs) = listOf(p.product, p.sharp, p.length, p.step, p.ahead, p.satellite, Overlay.LIGHTNING in p.overlays)
         if (part(old) != part(prefs)) restart(0) else paints.trySend(Unit)
@@ -217,11 +221,20 @@ class RadarEngine(
 
     fun step(by: Int) = seek(_state.value.index + by)
 
-    /** What the picture on the map says about a point, or null where it says nothing. */
-    fun read(at: LatLon): Reading? {
+    /** Whether the picture on the map shows a point. Only then it is dry where there is nothing to [read]. */
+    fun covers(at: LatLon): Boolean = under(at) != null
+
+    /** The picture on the map, and where in it a point is. */
+    private fun under(at: LatLon): Pair<Frame, Int>? {
         val slot = _state.value.slot ?: return null
         val frame = plan?.let { frame(it, Layer.RADAR, slot) } ?: return null
-        val raw = frame.window.index(at).takeIf { it >= 0 }?.let { frame.data[it].toInt() and 0xFF } ?: return null
+        return frame.window.index(at).takeIf { it >= 0 }?.let { frame to it }
+    }
+
+    /** What the picture on the map says about a point, or null where it says nothing. */
+    fun read(at: LatLon): Reading? {
+        val (frame, i) = under(at) ?: return null
+        val raw = frame.data[i].toInt() and 0xFF
         if (raw == 0) return null
         return when (frame.scale) {
             Scale.TYPED -> Reading(Scales.kindAt(raw), Scales.typedDbzAt(raw), frame.scale)
@@ -262,7 +275,17 @@ class RadarEngine(
         if (active) return
         frames.clear()
         canvases.clear()
-        _state.update { it.copy(loaded = emptySet()) }
+        readAgain()
+    }
+
+    /** Finds out what there is to see now, and lets everyone know who has read from it. */
+    private fun readAgain(change: (LoopState) -> LoopState = { it }) = _state.update { s ->
+        fun those(test: Plan.(Slot) -> Boolean): Set<Int> = plan?.run { slots.indices.filterTo(mutableSetOf()) { test(slots[it]) } }.orEmpty()
+        change(s).copy(
+            loaded = those { slot -> of(Layer.RADAR, slot)!!.let { w -> frames[w]?.window.let { it != null && it == windows[w.source] } } },
+            seen = those { slot -> frame(this, Layer.RADAR, slot).let { it != null && it.window.index(view!!.center) >= 0 } },
+            edition = s.edition + 1,
+        )
     }
 
     private fun restart(wait: Long) {
@@ -291,13 +314,13 @@ class RadarEngine(
             fetch(plan)
             // Whatever has stood in is no longer needed.
             frames.keys.retainAll(plan.order.toSet())
-            if (plan.slots.any { !it.ahead && plan.of(Layer.RADAR, it) in frames }) null else lastFailure?.let(Problem::of)
+            if (_state.value.let { s -> s.loaded.any { it <= s.newest } }) null else lastFailure?.let(Problem::of)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Problem.of(e)
         }
-        _state.update { it.copy(loading = false, problem = problem) }
+        readAgain { it.copy(loading = false, problem = problem) }
     }
 
     /** Asks everyone involved what they have, and lines it up. */
@@ -343,14 +366,14 @@ class RadarEngine(
         missing.retainAll(new.order.toSet())
         frames.keys.retainAll(new.order.toSet() + new.slots.mapNotNull { standIn(new.of(Layer.RADAR, it)!!) })
         plan = new
-        _state.update { s ->
+        readAgain { s ->
             val newest = new.slots.indexOfLast { !it.ahead }
             val index = when {
                 s.mode is Mode.Past && old?.measured != new.measured -> 0
                 old == null || s.slot == null || old.measured.subject != new.measured.subject || s.index == s.newest -> newest
                 else -> s.slot!!.time.let { t -> new.slots.indices.minBy { abs(new.slots[it].time - t) } }
             }
-            s.copy(slots = new.slots, newest = newest, index = index, loaded = loaded(new), name = new.measured.name, credits = new.sources.map { it.credit }.distinct(), scale = new.measured.scale)
+            s.copy(slots = new.slots, newest = newest, index = index, name = new.measured.name, credits = new.sources.map { it.credit }.distinct(), scale = new.measured.scale)
         }
         paints.trySend(Unit)
     }
@@ -366,8 +389,6 @@ class RadarEngine(
         return frames.keys.filter { it.source.subject == wanted.source.subject && apart(it) <= STAND_IN }.minByOrNull(::apart)
     }
 
-    private fun loaded(plan: Plan): Set<Int> = plan.slots.indices.filterTo(mutableSetOf()) { i -> plan.of(Layer.RADAR, plan.slots[i])!!.let { w -> frames[w]?.window == windows[w.source] && w in frames } }
-
     private suspend fun fetch(plan: Plan) = coroutineScope {
         val gate = Semaphore(PARALLEL)
         val measured = plan.slots.filter { !it.ahead }.mapTo(mutableSetOf()) { plan.of(Layer.RADAR, it)!! }
@@ -377,7 +398,7 @@ class RadarEngine(
             launch {
                 val frame = gate.withPermit { picture(w, window) }
                 if (frame == null) missing += w else { missing -= w; frames[w] = frame }
-                _state.update { it.copy(loaded = loaded(plan)) }
+                readAgain()
                 val slot = _state.value.slot
                 if (slot != null && Layer.entries.any { plan.of(it, slot) == w }) paints.trySend(Unit)
             }

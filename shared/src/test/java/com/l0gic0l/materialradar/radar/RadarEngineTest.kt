@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -129,6 +130,69 @@ class RadarEngineTest {
         wait(6)
         assertEquals(13, web.count("neet_v18"))
         assertEquals(Scale.KFT, engine.state.value.scale)
+    }
+
+    /** Whoever reads from the pictures goes by this to know when to read again. */
+    @Test fun whatCanBeReadHasAnEdition() = runTest {
+        val engine = engine()
+        advanceTimeBy(500)
+        runCurrent()
+        assertTrue("some are still on their way", engine.state.value.loaded.size in 1..12)
+        var last = engine.state.value.edition
+        fun again(why: String) { assertTrue(why, engine.state.value.edition > last); last = engine.state.value.edition }
+        wait(5)
+        again("more pictures came")
+        val greens = engine.along(pittsburgh)
+        engine.configure(RadarPrefs(autoPlay = false, ahead = LookAhead.OFF, colors = RadarColors.OCEAN), Tones(0, 0, 0, dark = true))
+        again("they have other colors")
+        assertTrue(engine.along(pittsburgh) != greens)
+        engine.seek(3)
+        assertEquals("they are the same ones", last, engine.state.value.edition)
+        engine.look(Viewport(LatLon(33.0, -97.0), 6.0, 300f, 400f))
+        advanceTimeBy(500)
+        runCurrent()
+        again("they are about another part of the world")
+        web.down += "GetMap"
+        wait(6)
+        again("some did not come")
+    }
+
+    /** A picture that shows only a part of the map is better than none, and still true. */
+    @Test fun whatCannotBeReplacedStays() = runTest {
+        val engine = engine()
+        wait(6)
+        web.down += "GetMap"
+        engine.look(Viewport(LatLon(39.5, -82.0), 5.0, 300f, 400f))
+        wait(8)
+        val wide = engine.state.value
+        assertEquals("none of the new ones came", emptySet<Int>(), wide.loaded)
+        assertEquals(Problem.BUSY, wide.problem)
+        assertNotNull(screen.layers[Layer.RADAR])
+        assertTrue(wide.index in wide.seen)
+        assertEquals(Kind.RAIN, engine.read(pittsburgh)?.kind)
+
+        engine.look(Viewport(LatLon(33.0, -97.0), 6.0, 300f, 400f))
+        wait(8)
+        assertEquals(Problem.BUSY, engine.state.value.problem)
+        assertEquals("they are far from here", emptySet<Int>(), engine.state.value.seen)
+        web.down.clear()
+        wait(20)
+        assertNull("nobody wants to wait a minute for it", engine.state.value.problem)
+        assertEquals((0..12).toSet(), engine.state.value.seen)
+    }
+
+    @Test fun offlineSomewhereElseThereIsNothingToSee() = runTest {
+        val engine = engine()
+        wait(6)
+        assertEquals((0..12).toSet(), engine.state.value.seen)
+        web.down += "offline"
+        engine.look(Viewport(LatLon(33.0, -97.0), 6.0, 300f, 400f))
+        wait(6)
+        assertEquals(Problem.OFFLINE, engine.state.value.problem)
+        assertEquals(emptySet<Int>(), engine.state.value.seen)
+        engine.look(Viewport(pittsburgh, 6.0, 300f, 400f))
+        wait(6)
+        assertEquals("back home the last ones still do", (0..12).toSet(), engine.state.value.seen)
     }
 
     @Test fun newPicturesAreAddedAsTheyCome() = runTest {
@@ -259,6 +323,8 @@ class RadarEngineTest {
         assertEquals(Kind.RAIN, r.kind)
         assertEquals(30.0, r.value, 1.0)
         assertNull(engine.read(LatLon(0.0, 0.0)))
+        assertTrue("there is a picture of it", engine.covers(pittsburgh))
+        assertFalse("nobody knows what falls there", engine.covers(LatLon(0.0, 0.0)))
         // The strip under the timeline: how it was here in each picture.
         assertEquals(13, engine.along(pittsburgh).count { it != 0 })
     }
@@ -352,6 +418,8 @@ class RadarEngineTest {
         engine.seek(missing)
         wait(1)
         assertNull(engine.read(pittsburgh))
+        assertFalse(engine.covers(pittsburgh))
+        assertFalse(missing in engine.state.value.seen)
         assertNull(screen.layers[Layer.RADAR])
         engine.play()
         val seen = mutableSetOf<Int>()

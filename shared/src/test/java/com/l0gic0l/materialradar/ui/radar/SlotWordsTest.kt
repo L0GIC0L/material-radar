@@ -32,6 +32,17 @@ class SlotWordsTest {
         assertEquals("No radar" to "It tries again by itself", SlotWords.of(LoopState(problem = Problem.OFFLINE), now, units, zone))
     }
 
+    /** Which pictures there are is known from before, but none of them came. */
+    @Test fun withoutAPictureItIsNotLive() {
+        val offline = LoopState(slots = slots, index = 12, newest = 12, problem = Problem.OFFLINE)
+        fun say(state: LoopState, brief: Boolean = false) = SlotWords.of(state, now, units, zone, brief)
+        assertEquals("No radar" to "It tries again by itself", say(offline))
+        assertEquals("a watch has no room for more", "No radar" to "No connection", say(offline, brief = true))
+        assertEquals("No radar" to "Trying again", say(offline.copy(problem = Problem.BUSY), brief = true))
+        assertEquals("No radar" to "No connection", say(LoopState(problem = Problem.OFFLINE), brief = true))
+        assertEquals("a picture that is there is worth looking at", "7:12 PM" to "Live, 3 min old", say(offline.copy(seen = setOf(12))))
+    }
+
     @Test fun briefWords() {
         fun brief(index: Int) = SlotWords.of(LoopState(slots = slots, index = index, newest = 12), now, units, zone, brief = true).second
         assertEquals("Live, 3 min old", brief(12))

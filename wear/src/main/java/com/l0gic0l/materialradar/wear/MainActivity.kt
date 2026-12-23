@@ -8,7 +8,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.l0gic0l.materialradar.map.LibreMap
@@ -23,7 +22,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) opening.value = openingOf(intent)
-        setContent { WatchShell(model, remember { LibreMap(this, EDGE) }, opening) }
+        setContent { WatchShell(model, remember { LibreMap(this, keeps = true) }, opening) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -32,9 +31,6 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        /** A swipe that starts this close to the left edge leaves the radar instead of moving the map. */
-        private val EDGE = 24.dp
-
         private const val RADAR = "radar"
         private const val PLACE = "place"
 

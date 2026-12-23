@@ -19,9 +19,11 @@ import androidx.wear.protolayout.DeviceParametersBuilders.SCREEN_SHAPE_ROUND
 import androidx.wear.protolayout.LayoutElementBuilders
 import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.expression.VersionBuilders.VersionInfo
+import androidx.wear.tiles.RequestBuilders.ResourcesRequest
 import androidx.wear.tiles.RequestBuilders.TileRequest
 import androidx.wear.tiles.TileBuilders.Tile
 import androidx.wear.tiles.renderer.TileRenderer
+import androidx.wear.tiles.testing.TestTileClient
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
@@ -29,6 +31,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.google.common.util.concurrent.ListenableFuture
 import com.l0gic0l.materialradar.data.AccentColor
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.ui.away
@@ -40,6 +43,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.Executor
+import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -52,6 +56,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 
 /** The tiles, drawn by what draws them on a watch. */
 @RunWith(RobolectricTestRunner::class)
@@ -70,11 +75,15 @@ class TilesTest {
     private fun know(vararg down: String) = runBlocking { app.answers.down += down; app.weather.addPlace(home); app.weather.refreshAll() }
     private fun at(day: Int, hour: Int, minute: Int = 0): Instant = LocalDate.of(2026, 12, day).atTime(hour, minute).atZone(ZoneId.of("America/New_York")).toInstant()
 
-    private fun ask(tile: Class<out PlaceTile>): Answer {
+    /** The watch, with a system that knows the tiles of version 1.[minor]. */
+    private fun device(minor: Int = 600): DeviceParameters {
         val c = app.resources.configuration
-        val device = DeviceParameters.Builder().setScreenWidthDp(c.screenWidthDp).setScreenHeightDp(c.screenHeightDp).setScreenDensity(app.resources.displayMetrics.density).setFontScale(c.fontScale)
-            .setScreenShape(SCREEN_SHAPE_ROUND).setDevicePlatform(DEVICE_PLATFORM_WEAR_OS).setRendererSchemaVersion(VersionInfo.Builder().setMajor(1).setMinor(600).build()).build()
-        val request = TileRequest.Builder().setDeviceConfiguration(device).build()
+        return DeviceParameters.Builder().setScreenWidthDp(c.screenWidthDp).setScreenHeightDp(c.screenHeightDp).setScreenDensity(app.resources.displayMetrics.density).setFontScale(c.fontScale)
+            .setScreenShape(SCREEN_SHAPE_ROUND).setDevicePlatform(DEVICE_PLATFORM_WEAR_OS).setRendererSchemaVersion(VersionInfo.Builder().setMajor(1).setMinor(minor).build()).build()
+    }
+
+    private fun ask(tile: Class<out PlaceTile>, system: DeviceParameters = device()): Answer {
+        val request = TileRequest.Builder().setDeviceConfiguration(system).build()
         val answer = runBlocking { Robolectric.buildService(tile).create().get().answer(request) }
         return Answer(answer, request.scope.collectResources())
     }
@@ -91,7 +100,7 @@ class TilesTest {
         val screen = FrameLayout(activity).apply { setBackgroundColor(android.graphics.Color.BLACK) }
         activity.setContentView(screen)
         TileRenderer(activity, Executor { it.run() }) {}.inflateAsync(layout(time), pictures, screen).get()
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+        ShadowLooper.idleMainLooper()
         if (name != null) screen.captureRoboImage("src/test/screenshots/wear_tile_$name.png", RoborazziOptions(recordOptions = RoborazziOptions.RecordOptions(applyDeviceCrop = true)))
         return screen
     }
@@ -234,11 +243,42 @@ class TilesTest {
         assertTrue("Updated 6 h ago" in ask(WeatherTile::class.java).draw(name = "weather_old").words())
     }
 
-    @Test fun beforeThereIsAnythingToShow() {
-        for (tile in listOf(WeatherTile::class.java, DaysTile::class.java, RadarTile::class.java)) {
-            val words = ask(tile).draw(name = "no_place").words()
-            assertEquals("${tile.simpleName} $words", listOf("Where are you?", "Set a place"), words)
+    /** What a call to the service of a tile gives, which answers on the main thread. */
+    private fun <T> ListenableFuture<T>.answer(): T {
+        for (i in 1..500) { if (isDone) break; ShadowLooper.idleMainLooper(); Thread.sleep(10) }
+        return get(1, TimeUnit.SECONDS)
+    }
+
+    /** They ask for the tile first and then for the pictures on it. Newer ones get both at once. */
+    @Test fun watchesWithAnOlderSystemGetThePicturesToo() {
+        know("alerts")
+        fetchRadar()
+        for (tile in listOf(WeatherTile(), DaysTile(), RadarTile())) {
+            val system = TestTileClient(tile, Executor { it.run() })
+            val answer = system.requestTile(TileRequest.Builder().setDeviceConfiguration(device(200)).build()).answer()
+            val pictures = system.requestTileResourcesAsync(ResourcesRequest.Builder().setDeviceConfiguration(device(200)).setVersion(answer.resourcesVersion).build()).answer()
+            val wanted = ask(tile.javaClass).pictures.idToImageMapping.keys
+            assertTrue(wanted.isNotEmpty())
+            assertEquals("${tile.javaClass.simpleName} for “${answer.resourcesVersion}”", wanted, pictures.idToImageMapping.keys)
         }
+    }
+
+    /** On an older system the button is drawn in another way, and has less room for its words. */
+    private fun nowhere() {
+        for (tile in listOf(WeatherTile::class.java, DaysTile::class.java, RadarTile::class.java)) for (minor in listOf(200, 600)) {
+            val view = ask(tile, device(minor)).draw(name = "no_place_${app.resources.configuration.screenWidthDp}_$minor")
+            assertEquals("${tile.simpleName} on 1.$minor", "Where are you?", view.words()[0])
+            view.assertAllFits()
+        }
+    }
+
+    @Test fun asksForAPlace() = nowhere()
+
+    @Config(qualifiers = SMALL, fontScale = 1.24f)
+    @Test fun asksForAPlaceOnASmallWatchInLargeLetters() = nowhere()
+
+    @Test fun beforeThereIsAnythingToShow() {
+        nowhere()
         assertEquals(0, waiting().size)
         app.weather.addPlace(home)
         assertTrue("The weather is on its way" in ask(WeatherTile::class.java).draw(name = "no_weather").words())

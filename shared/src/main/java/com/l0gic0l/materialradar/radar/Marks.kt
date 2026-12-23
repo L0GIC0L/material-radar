@@ -1,6 +1,7 @@
 package com.l0gic0l.materialradar.radar
 
 import com.l0gic0l.materialradar.core.LatLon
+import com.l0gic0l.materialradar.data.Alert
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -38,7 +39,10 @@ data class Mark(
     val rank: Int = 0,
     /** Where to read all of it. */
     val more: String? = null,
-)
+) {
+    /** Whether it says the same as a warning that comes from the weather service itself. On the map a watch has its number, too. */
+    fun isAbout(alert: Alert) = title.startsWith(alert.event)
+}
 
 object Marks {
     /** For the map: how each is drawn, but not what it says. */

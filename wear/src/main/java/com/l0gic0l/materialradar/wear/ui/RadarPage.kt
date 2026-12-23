@@ -15,9 +15,11 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
@@ -141,7 +143,9 @@ internal fun RadarPage(app: AppModel, ways: Ways) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             LocalMapHost.current?.Map(model.map, true, Modifier.fillMaxSize())
             overlays.wind?.takeIf { Overlay.WIND in prefs.overlays }?.let { WindLayer(it, model.map, if (colors.dark) Color.White else Color(0xFF1B2B3A), decorativeMotion(), Modifier.fillMaxSize()) }
-            val strip = remember(state.loaded, state.slots, place, prefs.colors, tones, prefs.hideWeak) { place?.let { model.engine.along(it.at) }.orEmpty() }
+            // A touch that begins here never gets to the map, which would keep it, so that a swipe goes back.
+            Box(Modifier.width(EDGE).fillMaxHeight().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
+            val strip = remember(state.edition, place) { place?.let { model.engine.along(it.at) }.orEmpty() }
             TimeRing(state, strip, "$time, $sub", { model.engine.seek(it); touches++ }, Modifier.fillMaxSize())
             // The buttons follow the ring; the one in the middle is the one to play.
             val away = maxWidth / 2 - RING - PLAY / 2
@@ -157,6 +161,8 @@ internal fun RadarPage(app: AppModel, ways: Ways) {
     }
 }
 
+/** How close to the left edge a swipe has to begin to leave the map instead of moving it. */
+private val EDGE = 24.dp
 private val PLAY = 52.dp
 private val TOOL = 42.dp
 

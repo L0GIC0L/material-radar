@@ -1,7 +1,9 @@
 package com.l0gic0l.materialradar.radar
 
+import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.core.Units
+import com.l0gic0l.materialradar.data.Nws
 import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.StateJson
 import com.l0gic0l.materialradar.data.Web
@@ -45,6 +47,17 @@ class OverlaysTest {
         assertEquals("Tornado Watch 731", m.first().title)
         assertEquals("Until 10:00 PM\nHail up to 1.5 in\nGusts up to 69 mph", m.first().text)
         assertTrue(m.first().dashed)
+    }
+
+    /** On the map a watch has its number, and the weather service sends the same one without. */
+    @Test fun theSameWarningTwice() {
+        val alerts = Nws.parseAlerts(Fixtures.bytes("weather/alerts.json").decodeToString())
+        val warning = alerts.first { it.event == "Tornado Warning" }
+        fun mark(title: String) = Mark(Shape.POINT, listOf(listOf(LatLon(0.0, 0.0))), 0, title)
+        assertTrue(mark("Tornado Warning").isAbout(warning))
+        assertTrue(mark("Tornado Watch 731").isAbout(warning.copy(event = "Tornado Watch")))
+        assertFalse(mark("Tornado Watch 731").isAbout(warning))
+        assertFalse(mark("Severe Thunderstorm Watch 732").isAbout(warning.copy(event = "Tornado Watch")))
     }
 
     /** Each service wants the time in its own way, and answers any other with an error. */

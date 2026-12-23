@@ -15,6 +15,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialradar.Fixtures
+import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LoopLength
 import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.RadarPrefs
@@ -23,11 +25,17 @@ import com.l0gic0l.materialradar.radar.Mode
 import com.l0gic0l.materialradar.ui.AppModel
 import com.l0gic0l.materialradar.ui.Stage
 import com.l0gic0l.materialradar.ui.adaptive.Fold
+import com.l0gic0l.materialradar.ui.StormWeb
+import com.l0gic0l.materialradar.ui.home
 import com.l0gic0l.materialradar.ui.modelOf
+import com.l0gic0l.materialradar.ui.pass
 import com.l0gic0l.materialradar.ui.until
 import com.l0gic0l.materialradar.data.ThemeMode
+import com.l0gic0l.materialradar.data.Web
+import com.l0gic0l.materialradar.data.WebError
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -51,13 +59,28 @@ class RadarPaneTest {
     private lateinit var app: AppModel
     private val still = RadarPrefs(autoPlay = false, length = LoopLength.HOUR)
 
+    private val storm = StormWeb { Fixtures.recorded.epochSecond }
+
+    /** As long as this is set, pictures wait for it and then fail. */
+    private var broken: CompletableDeferred<Unit>? = null
+    private val web = object : Web {
+        override suspend fun bytes(url: String, maxAge: Int): ByteArray {
+            broken?.takeIf { "GetMap" in url || ".png" in url }?.let { it.await(); throw WebError(503) }
+            return storm.bytes(url, maxAge)
+        }
+    }
+
     private fun open(prefs: UiPrefs = UiPrefs(theme = ThemeMode.DARK, dynamicColor = false, radar = still), fold: Fold = Fold()) {
-        app = modelOf(folder.root, prefs)
+        app = modelOf(folder.root, prefs, web = web)
         compose.setContent {
             val state by app.weather.state.collectAsState()
             Stage(state.prefs, fold) { RadarPane(app, visible = true, Modifier.fillMaxSize(), onShare = {}) }
         }
-        compose.until { app.radar.engine.state.value.let { it.slots.isNotEmpty() && it.loaded.size == it.slots.size } }
+        loaded()
+    }
+
+    private fun loaded() {
+        compose.until { app.radar.engine.state.value.let { it.slots.isNotEmpty() && !it.loading && it.loaded.size == it.slots.size } }
         compose.waitForIdle()
     }
 
@@ -159,8 +182,46 @@ class RadarPaneTest {
         shot("tabletop")
     }
 
+    /** Only a picture of the place can tell what falls there, or that it is dry. */
+    @Test fun nothingIsSaidOfWhatTheMapDoesNotShow() {
+        open()
+        compose.onNodeWithText("Drizzle").assertExists()
+        app.radar.map.go(LatLon(35.0, -97.5), 7.0)
+        compose.pass(2000)
+        loaded()
+        compose.onNodeWithText("Outside the map").assertExists()
+        app.radar.map.go(home.at, 7.0)
+        compose.pass(2000)
+        loaded()
+        compose.onNodeWithText("Drizzle").assertExists()
+    }
+
+    /** While the map moves on, the last pictures stand in for the next ones. When those do not come, they are gone, too. */
+    @Test fun aPictureThatDidNotComeSaysNothing() {
+        open()
+        val failure = CompletableDeferred<Unit>().also { broken = it }
+        app.radar.map.go(LatLon(40.0, -82.0), 5.5)
+        compose.until { app.radar.engine.state.value.let { it.loading && it.loaded.isEmpty() } }
+        compose.waitForIdle()
+        compose.onNodeWithText("Drizzle").assertExists()
+        failure.complete(Unit)
+        compose.until { app.radar.engine.state.value.problem != null }
+        compose.waitForIdle()
+        shot("no_picture")
+        compose.onNodeWithText("Drizzle").assertDoesNotExist()
+        compose.onNodeWithText("Dry").assertDoesNotExist()
+        compose.onNodeWithText("Live", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("It tries again by itself").assertExists()
+        compose.onRoot().performTouchInput { click(Offset(width * 0.55f, height * 0.42f)) }
+        compose.until { app.radar.tapped?.loading == false }
+        compose.waitForIdle()
+        shot("no_picture_tapped")
+        compose.onNodeWithText("Nothing on the radar").assertDoesNotExist()
+    }
+
     @Test fun offline() {
-        app = modelOf(folder.root, UiPrefs(theme = ThemeMode.DARK, dynamicColor = false, radar = still), web = com.l0gic0l.materialradar.ui.StormWeb { com.l0gic0l.materialradar.Fixtures.recorded.epochSecond }.also { it.down += "offline"; it.down += "http" })
+        storm.down += listOf("offline", "http")
+        app = modelOf(folder.root, UiPrefs(theme = ThemeMode.DARK, dynamicColor = false, radar = still), web = web)
         val prefs = app.weather.state.value.prefs
         compose.setContent { Stage(prefs) { RadarPane(app, true, Modifier.fillMaxSize()) } }
         compose.until { app.radar.engine.state.value.problem != null }

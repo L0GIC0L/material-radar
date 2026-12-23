@@ -60,11 +60,11 @@ internal fun TherePage(app: AppModel, ways: Ways) {
             }
         }
         val reading = model.engine.read(t.at)?.let { Telling.of(it, units) }
-        words(reading?.first ?: "Nothing on the radar")
+        words(reading?.first ?: if (model.engine.covers(t.at)) "Nothing on the radar" else Telling.silence(loop))
         reading?.second?.takeIf { it.isNotEmpty() }?.let(::note)
         for (a in t.alerts.orEmpty()) button(a.event, AlertWords.span(a, now, f?.zoneId ?: app.zone, units), Icons.Rounded.Warning, "warning ${a.key}", colors = { warningColors(a) }) { ways.warning(t.name, a) }
         // The warnings drawn on the map are those of the weather service, in fewer words.
-        for (m in t.marks.filter { m -> t.alerts.orEmpty().none { it.event == m.title } }) { words(m.title); if (m.text.isNotEmpty()) note(m.text) }
+        for (m in t.marks.filter { m -> t.alerts.orEmpty().none(m::isAbout) }) { words(m.title); if (m.text.isNotEmpty()) note(m.text) }
         f?.let { Words.rainAhead(it, now, units) }?.let { note(it.title) }
         val name = t.name
         if (name != null) {

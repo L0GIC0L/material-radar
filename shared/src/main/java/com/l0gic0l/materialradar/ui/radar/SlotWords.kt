@@ -1,6 +1,7 @@
 package com.l0gic0l.materialradar.ui.radar
 
 import com.l0gic0l.materialradar.core.Units
+import com.l0gic0l.materialradar.data.Problem
 import com.l0gic0l.materialradar.data.Words
 import com.l0gic0l.materialradar.radar.LoopState
 import com.l0gic0l.materialradar.radar.Mode
@@ -14,10 +15,14 @@ import kotlin.math.roundToInt
 
 /** What the timeline says. */
 object SlotWords {
-    /** The time of the picture on show, and what that is seen from now, in hours and minutes unless it has to be [brief]. */
+    /** The time of the picture on show, and what that is seen from now, in hours and minutes unless it has to be [brief]. Where there is no picture, there is no time. */
     fun of(state: LoopState, now: Instant, units: Units, zone: ZoneId, brief: Boolean = false): Pair<String, String> {
         fun span(seconds: Long) = if (brief) halves(seconds) else Words.minutes(seconds)
-        val slot = state.slot ?: return if (state.problem != null) "No radar" to "It tries again by itself" else "Loading" to ""
+        val slot = state.slot?.takeIf { state.problem == null || state.index in state.seen } ?: return when {
+            state.problem == null -> "Loading" to ""
+            !brief -> "No radar" to "It tries again by itself"
+            else -> "No radar" to if (state.problem == Problem.OFFLINE) state.problem.label else "Trying again"
+        }
         val at = Instant.ofEpochSecond(slot.time).atZone(zone)
         val away = slot.time - now.epochSecond
         val sub = when {

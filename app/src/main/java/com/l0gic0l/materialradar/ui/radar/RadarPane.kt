@@ -258,7 +258,7 @@ private fun TimelineCard(c: Controls, modifier: Modifier) {
     val tones = radarTones()
     val now = rememberNow(c.app.clock)
     val engine = c.model.engine
-    val strip = remember(c.state.loaded, c.state.slots, c.place, prefs.colors, tones, prefs.hideWeak) { c.place?.let { engine.along(it.at) }.orEmpty() }
+    val strip = remember(c.state.edition, c.place) { c.place?.let { engine.along(it.at) }.orEmpty() }
     Column(modifier) {
         Timeline(c.state, strip, now, c.app.zone, { if (c.state.playing) engine.pause() else engine.play() }, engine::seek)
         if (prefs.legend) LegendRow(remember(c.state.scale, prefs.colors, tones, units) { Legend.of(c.state.scale, prefs.colors, tones, units) }, Modifier.padding(top = 6.dp))
@@ -283,9 +283,9 @@ private fun Chips(c: Controls) {
     val model = c.model
     c.place?.let { p ->
         // Read again for every picture of the loop.
-        val reading = remember(c.state.index, c.state.loaded, p) { model.engine.read(p.at) }
-        val color = remember(c.state.index, c.state.loaded, p) { model.engine.along(p.at).getOrElse(c.state.index) { 0 } }
-        MapChip(p.name, dot = if (color == 0) scheme.outlineVariant else Color(color), note = reading?.let { Telling.of(it, units).first } ?: if (c.state.slot != null) "Dry" else if (c.state.problem != null) "No radar" else "Loading", onClick = { model.go(p) })
+        val reading = remember(c.state.edition, c.state.index, p) { model.engine.read(p.at) }
+        val color = remember(c.state.edition, c.state.index, p) { model.engine.along(p.at).getOrElse(c.state.index) { 0 } }
+        MapChip(p.name, dot = if (color == 0) scheme.outlineVariant else Color(color), note = reading?.let { Telling.of(it, units).first } ?: if (model.engine.covers(p.at)) "Dry" else Telling.silence(c.state), onClick = { model.go(p) })
     }
     val mode = c.state.mode
     val close: @Composable () -> Unit = { IconButton(model::live) { Icon(Icons.Rounded.Close, "Back to now, all radars") } }
@@ -358,10 +358,10 @@ private fun PanelOf(p: Panel, c: Controls, side: Boolean, modifier: Modifier, cl
             Panel.TAPPED -> if (tapped != null) {
                 val data by app.weather.state.collectAsStateWithLifecycle()
                 val saved = data.places.any { it.id == tapped.name?.id }
-                val strip = remember(c.state.loaded, c.state.slots, tapped.at) { model.engine.along(tapped.at) }
-                val reading = remember(c.state.index, c.state.loaded, tapped.at) { model.engine.read(tapped.at) }
+                val strip = remember(c.state.edition, tapped.at) { model.engine.along(tapped.at) }
+                val reading = remember(c.state.edition, c.state.index, tapped.at) { model.engine.read(tapped.at) }
                 TapContent(
-                    tapped, reading, strip, c.state, now, saved, model::read,
+                    tapped, reading, model.engine.covers(tapped.at), strip, c.state, now, saved, model::read,
                     onSave = { tapped.name?.let { app.weather.addPlace(it); app.say("${it.name} saved") } },
                     onOpen = { tapped.name?.let { p -> model.dismiss(); c.onForecast(p) } },
                     onStation = { model.look(it) },

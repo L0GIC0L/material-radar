@@ -2,7 +2,6 @@ package com.l0gic0l.materialradar.wear
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -25,6 +24,7 @@ import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.data.Place
 import com.l0gic0l.materialradar.data.RadarPrefs
 import com.l0gic0l.materialradar.data.UiPrefs
+import com.l0gic0l.materialradar.map.MapHost
 import com.l0gic0l.materialradar.ui.AppModel
 import com.l0gic0l.materialradar.ui.StandInLocator
 import com.l0gic0l.materialradar.ui.StandInMap
@@ -70,14 +70,14 @@ abstract class OnWatch {
     protected val opening = mutableStateOf<Opening?>(null)
     protected val still = UiPrefs(dynamicColor = false, radar = RadarPrefs(autoPlay = false))
 
-    protected fun start(prefs: UiPrefs = still, places: List<Place> = listOf(home, away, far), rain: String? = null, first: Opening? = null, down: String? = null) {
+    protected fun start(prefs: UiPrefs = still, places: List<Place> = listOf(home, away, far), rain: String? = null, first: Opening? = null, down: String? = null, map: MapHost = StandInMap()) {
         web = StormWeb(rain) { time.epochSecond }
         if (down != null) web.down += down
         val clock = { time }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         app = AppModel(web, weatherOf(folder.root, prefs, web, places, scope, clock), locator, scope, Dispatchers.Main.immediate, clock, Fixtures.zone)
         opening.value = first
-        compose.setContent { WatchShell(app, remember { StandInMap() }, opening) }
+        compose.setContent { WatchShell(app, map, opening) }
         if (places.isNotEmpty() && down == null) ready()
     }
 

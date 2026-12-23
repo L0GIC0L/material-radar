@@ -18,6 +18,14 @@ object Telling {
     /** Fresh snow in cm an hour, at ten times the depth of its water. */
     private fun snow(dbz: Double): Double = (10.0.pow(dbz / 10) / 75).pow(0.5)
 
+    /** Why nothing can be said about a point that no picture shows. It may well rain there. */
+    fun silence(state: LoopState): String = when {
+        state.problem != null -> "No radar"
+        state.loading || state.slot == null -> "Loading"
+        state.index in state.loaded -> "Outside the map"
+        else -> "No radar"
+    }
+
     /** What it is, and the number behind it. */
     fun of(r: Reading, units: Units): Pair<String, String> {
         val v = r.value

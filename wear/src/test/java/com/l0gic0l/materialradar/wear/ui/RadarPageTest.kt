@@ -1,5 +1,9 @@
 package com.l0gic0l.materialradar.wear.ui
 
+import android.view.MotionEvent
+import android.view.View
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -15,10 +19,17 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.viewinterop.AndroidView
+import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LoopLength
 import com.l0gic0l.materialradar.data.MapStyle
 import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.RadarPrefs
+import com.l0gic0l.materialradar.map.MapHost
+import com.l0gic0l.materialradar.map.MapState
+import com.l0gic0l.materialradar.map.keepTouches
+import com.l0gic0l.materialradar.ui.StandInMap
 import com.l0gic0l.materialradar.ui.away
 import com.l0gic0l.materialradar.ui.home
 import com.l0gic0l.materialradar.ui.pass
@@ -39,8 +50,8 @@ import org.robolectric.annotation.Config
 class RadarPageTest : OnWatch() {
     private val engine get() = app.radar.engine.state.value
     private val prefs get() = app.weather.state.value.prefs.radar
-    private fun radar(place: String = home.id) {
-        start(first = Opening(radar = true, place = place))
+    private fun radar(place: String = home.id, map: MapHost = StandInMap()) {
+        start(first = Opening(radar = true, place = place), map = map)
         loaded()
     }
     private fun loaded() {
@@ -97,6 +108,46 @@ class RadarPageTest : OnWatch() {
         compose.onRoot().performRotaryScrollInput { repeat(5) { rotateToScrollVertically(-40f) } }
         compose.waitForIdle()
         assertEquals(before, app.radar.map.eye.zoom, 0.01)
+    }
+
+    /** Like the real one, this is a view that takes every touch it gets, and once it is there asks to be left alone with the first. */
+    private class ViewMap(private val inner: MapHost = StandInMap()) : MapHost by inner {
+        val touched = mutableListOf<Float>()
+
+        @Composable override fun Map(state: MapState, visible: Boolean, modifier: Modifier) {
+            inner.Map(state, visible, modifier)
+            AndroidView({ context ->
+                object : View(context) {
+                    override fun onAttachedToWindow() { super.onAttachedToWindow(); post { parent.requestDisallowInterceptTouchEvent(true) } }
+                    override fun onTouchEvent(event: MotionEvent): Boolean { touched += event.x; return true }
+                }.apply { keepTouches() }
+            }, modifier)
+        }
+    }
+
+    private fun swipe(from: Float) {
+        compose.onRoot().performTouchInput { swipe(Offset(from, height * 0.45f), Offset(width * 0.9f, height * 0.45f), 300) }
+        compose.pass(1500)
+    }
+
+    @Test fun aSwipeFromTheLeftEdgeGoesBack() {
+        val map = ViewMap()
+        radar(map = map)
+        swipe(from = 3f)
+        assertEquals("nothing of it is for the map", emptyList<Float>(), map.touched)
+        named("Radar pictures").assertDoesNotExist()
+        compose.onNodeWithText("Feels like", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun anyOtherSwipeMovesTheMap() {
+        val map = ViewMap()
+        radar(map = map)
+        repeat(2) {
+            map.touched.clear()
+            swipe(from = 100f)
+            assertTrue("to the end of the swipe: ${map.touched}", map.touched.last() > 380)
+            named("Radar pictures").assertIsDisplayed()
+        }
     }
 
     @Test fun theLowerEdgeIsTheTimeline() {
@@ -198,6 +249,21 @@ class RadarPageTest : OnWatch() {
         named("Play").assertIsDisplayed()
         named("Back to").assertDoesNotExist()
         shot("radar_nowhere")
+    }
+
+    /** What pictures there are is known from before, but none of them comes: that does not mean that it is dry. */
+    @Test fun withoutAPictureItDoesNotSayThatItIsDry() {
+        radar()
+        web.down += "GetMap"
+        app.radar.map.go(LatLon(35.0, -97.5), 6.0)
+        compose.until { engine.problem != null }
+        named("Live").assertDoesNotExist()
+        named("No radar").assertExists()
+        shot("radar_no_picture")
+        compose.onRoot().performTouchInput { longClick(Offset(width * 0.4f, height * 0.4f)) }
+        compose.until { app.radar.tapped?.loading == false }
+        compose.onNodeWithText("Nothing on the radar").assertDoesNotExist()
+        compose.onNodeWithText("No radar").assertIsDisplayed()
     }
 
     @Test fun whenTheRadarCannotBeFetched() {

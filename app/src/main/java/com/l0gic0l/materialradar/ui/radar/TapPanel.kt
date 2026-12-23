@@ -75,6 +75,7 @@ import java.time.ZoneId
 internal fun TapContent(
     tapped: Tapped,
     reading: Reading?,
+    covered: Boolean,
     strip: List<Int>,
     state: LoopState,
     now: Instant,
@@ -86,7 +87,7 @@ internal fun TapContent(
 ) {
     val units = LocalUnits.current
     val scheme = MaterialTheme.colorScheme
-    val (title, note) = reading?.let { Telling.of(it, units) } ?: ("Nothing on the radar" to if (state.slot?.ahead == true) "in the forecast for this time" else "at this time")
+    val (title, note) = reading?.let { Telling.of(it, units) } ?: if (covered) "Nothing on the radar" to (if (state.slot?.ahead == true) "in the forecast for this time" else "at this time") else Telling.silence(state) to ""
     Surface(shape = corner(24.dp), color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

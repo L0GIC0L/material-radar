@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -47,10 +46,10 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.ImageSource
 
 /**
- * Maps drawn by MapLibre. Where a swipe goes back, as on a watch, the map leaves those to the screen that start
- * within [edge] of its left side, and has all others to itself.
+ * Maps drawn by MapLibre. Where a swipe goes back, as on a watch, a map that [keeps] every touch it gets can be moved
+ * all the same. Then something above it has to leave room for going back.
  */
-class LibreMap(context: Context, private val edge: Dp? = null) : MapHost {
+class LibreMap(context: Context, private val keeps: Boolean = false) : MapHost {
     private val app = context.applicationContext
 
     @Composable
@@ -63,7 +62,7 @@ class LibreMap(context: Context, private val edge: Dp? = null) : MapHost {
                 // A texture can be faded, clipped and moved like everything else on the screen.
                 .textureMode(true).logoEnabled(false).attributionEnabled(false).compassEnabled(false).tiltGesturesEnabled(false)
                 .minZoomPreference(1.5).maxZoomPreference(14.0).foregroundLoadColor(0).camera(state.eye.position())
-            MapView(context, options).apply { onCreate(null); if (edge != null) keepTouches(with(density) { edge.toPx() }) }
+            MapView(context, options).apply { onCreate(null); if (keeps) keepTouches() }
         }
         var map by remember { mutableStateOf<MapLibreMap?>(null) }
         var style by remember { mutableStateOf<Style?>(null) }
@@ -150,10 +149,10 @@ class LibreMap(context: Context, private val edge: Dp? = null) : MapHost {
     }
 }
 
-/** Asks whatever the view lies in not to take a finger away that came down more than [edge] pixels from the left. */
+/** Asks whatever the view lies in not to take a finger away that came down on it. */
 @SuppressLint("ClickableViewAccessibility")
-private fun View.keepTouches(edge: Float) = setOnTouchListener { v, e ->
-    if (e.actionMasked == MotionEvent.ACTION_DOWN && e.x > edge) v.parent?.requestDisallowInterceptTouchEvent(true)
+fun View.keepTouches() = setOnTouchListener { v, e ->
+    if (e.actionMasked == MotionEvent.ACTION_DOWN) v.parent?.requestDisallowInterceptTouchEvent(true)
     false
 }
 

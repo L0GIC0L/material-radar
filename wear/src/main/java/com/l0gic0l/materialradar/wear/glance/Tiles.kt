@@ -125,7 +125,8 @@ abstract class PlaceTile internal constructor(private val waitingFor: String, pr
             // The last one stays until there is something new.
             timelineEntry(layout, slide.span?.let { timeInterval(it.start.epochSecond.seconds, if (i == slides.lastIndex) Duration.INFINITE else it.end.epochSecond.seconds) })
         }
-        return tile(timeline(*entries.toTypedArray()), freshness(known))
+        // Older systems fetch the pictures in a second call, and the library finds them again only if this is not empty.
+        return tile(timeline(*entries.toTypedArray()), freshness(known), resourcesVersion = "1")
     }
 
     /** What there is to see, one after the other, or nothing as long as nothing is known. It is up to this to have fetched what is old. */
@@ -366,7 +367,7 @@ private fun MaterialScope.radar(place: Place, time: String, credit: String, pict
 /** What is shown as long as there is no place. */
 private fun MaterialScope.invitation(open: ActionBuilders.LaunchAction): LayoutElement = primaryLayout(
     mainSlot = { text("Where are you?".layoutString, typography = Typography.TITLE_MEDIUM) },
-    bottomSlot = { textEdgeButton(androidx.wear.protolayout.modifiers.clickable(open)) { text("Set a place".layoutString) } },
+    bottomSlot = { textEdgeButton(androidx.wear.protolayout.modifiers.clickable(open)) { text("Set up".layoutString) } },
 )
 
 private fun MaterialScope.waiting(place: Place, what: String): LayoutElement = box(

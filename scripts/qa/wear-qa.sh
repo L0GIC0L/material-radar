@@ -11,19 +11,57 @@ CODE=com.l0gic0l.materialradar.wear
 APP=$PKG/$CODE.MainActivity
 . "$(dirname "$0")/lib.sh"
 
+# What is on the screen, as the system calls it.
+in_front() { adb shell dumpsys activity activities | tr -d '\r' | grep -m 1 "ResumedActivity" | grep -oE "[A-Za-z0-9_.]+/[A-Za-z0-9_.]+"; }
+# Starts the app, and once more if something else covers it, as may happen for a while after the watch was switched on.
+start() {
+  for _ in $(seq 1 10); do
+    adb shell am start -W -n "$APP" >/dev/null
+    sleep 4
+    case $(in_front) in "$PKG"/*) return 0 ;; esac
+    log "in front of the app: $(in_front)"
+  done
+  fail "the app does not come to the front"
+}
 # Opens the app on the weather or, with true, on the radar, just as its tiles do.
 open_at() { adb shell am start -a android.intent.action.VIEW -f 0x14000000 -n "$APP" --ez radar "${1:-false}" >/dev/null; sleep 3; }
+# Slowly, so that nothing is passed by.
+scroll_down() { adb shell input swipe $((W / 2)) $((H * 7 / 10)) $((W / 2)) $((H * 3 / 10)) 900; sleep 1; }
+# Scrolls down until $1 is well within the round screen, where a finger can reach it, or the list has come to its end.
+scroll_to() {
+  local at last=""
+  for _ in $(seq 1 20); do
+    alive
+    dump
+    if at=$(find_node "$@"); then
+      [ "${at#* }" -le $((H * 72 / 100)) ] || [ "$at" = "$last" ] && return 0
+      adb shell input swipe $((W / 2)) $((H * 6 / 10)) $((W / 2)) $((H * 4 / 10)) 600; sleep 1
+    else
+      scroll_down
+    fi
+    last=$at
+  done
+}
 to_top() { for _ in $(seq 1 "${1:-6}"); do adb shell input swipe $((W / 2)) $((H * 3 / 10)) $((W / 2)) $((H * 9 / 10)) 150; done; sleep 1.5; }
-# Turns the crown by $1 notches, down for less than 0.
+# Turns the crown by $1 notches; less than 0 is the way that lists go down and the map comes closer. Before Android 15
+# there is no command for it, but there the emulator lets one act as root and write to the crown itself.
 crown() {
-  CROWN=${CROWN:-$(adb shell getevent -pl 2>/dev/null | tr -d '\r' | awk '/^add device/ { at = $NF } /name:.*[Rr]otary/ { print at; exit }')}
-  [ -n "$CROWN" ] || { fail "this watch has no crown to turn"; return 1; }
-  local way=1
+  local way=1 said=""
   [ "$1" -lt 0 ] && way=-1
-  for _ in $(seq 1 "${1#-}"); do adb shell "sendevent $CROWN 2 8 $way; sendevent $CROWN 0 0 0"; done
+  if [ "$API" -lt 35 ]; then
+    CROWN=${CROWN:-$(adb shell getevent -pl 2>/dev/null | tr -d '\r' | awk '/^add device/ { at = $NF } /name:.*[Rr]otary/ { print at; exit }')}
+    [ -n "$CROWN" ] || { fail "this watch has no crown to turn"; return 1; }
+  fi
+  for _ in $(seq 1 "${1#-}"); do
+    if [ "$API" -lt 35 ]; then said+=$(adb shell "su 0 sendevent $CROWN 2 8 $way; su 0 sendevent $CROWN 0 0 0" 2>&1)
+    else said+=$(adb shell input rotaryencoder scroll --axis "SCROLL,$way" 2>&1); fi
+  done
+  [ -z "$said" ] || { fail "the crown cannot be turned: $said"; return 1; }
   log "turned the crown by $1"
   sleep 2
 }
+# Whether the screen looks different in two pictures.
+differ() { if cmp -s "$OUT/$1.png" "$OUT/$2.png"; then fail "$3"; else log "ok: $1 and $2 differ"; fi; }
 # Asks Wear OS for something to be tried out: $1 is SURFACE or SYSUI, then the operation and what it needs.
 wear() {
   local of=$1 what=$2
@@ -33,17 +71,22 @@ wear() {
   case $ANSWER in *result=1*) return 0 ;; *) return 1 ;; esac
 }
 
-begin
-# A watch that is left alone shows its face again after a few seconds.
-adb shell svc power stayon true
+# One that was added a moment ago is not always there yet.
+show_tile() { for _ in 1 2 3 4 5; do wear SYSUI show-tile --ei index "$1" && return 0; sleep 3; done; fail "tile $1 cannot be shown"; }
+
+API=$(adb shell getprop ro.build.version.sdk | tr -d '\r')
+# On its charger, where an emulator always is, a watch covers whatever is open with a picture of that.
+adb shell dumpsys battery unplug
+# Left alone, it shows its face again after a few seconds.
 adb shell settings put system screen_off_timeout 1800000
+begin
 adb shell input keyevent KEYCODE_WAKEUP
 shot 00-face
 adb shell dumpsys wallpaper >"$OUT/wallpaper.txt"
 adb shell pm list packages >"$OUT/packages.txt"
 
 # ---- First start -------------------------------------------------------------------------------------------
-adb shell am start -W -n "$APP" >/dev/null
+start
 expect "Where are you?" && shot 01-welcome
 # The emulator is in Baton Rouge. Only a position that arrives while the app looks for one counts.
 (for _ in $(seq 1 60); do adb emu geo fix -91.1874 30.4515; sleep 1; done) >/dev/null 2>&1 &
@@ -51,12 +94,10 @@ tap "Use my location" && sleep 2 && shot 02-permission
 tap "While using" --contains
 expect "Feels like" --contains && sleep 4
 shot 03-weather
-for n in 1 2 3 4 5 6; do scroll_down; shot "04-more-$n"; done
+for n in 1 2 3 4 5 6 7 8; do scroll_down; shot "04-more-$n"; done
 to_top
-scroll_to "Next hours" && tap "Next hours" && sleep 2 && shot 05-hours
-back
-scroll_to "Next days" && tap "Next days" && sleep 2 && shot 06-days
-back
+scroll_to "Next hours" && tap "Next hours" && expect "Hours" && shot 05-hours && back
+scroll_to "Next days" && tap "Next days" && expect "14 days" && shot 06-days && back
 
 # ---- Places ------------------------------------------------------------------------------------------------
 scroll_to "Places" && tap "Places" && shot 07-places
@@ -85,58 +126,69 @@ adb shell input swipe $((W * 17 / 100)) $((H * 80 / 100)) $((W * 60 / 100)) $((H
 # A finger on the map moves it, and must not leave the page. One from the left edge has to.
 adb shell input swipe $((W * 45 / 100)) $((H * 45 / 100)) $((W * 85 / 100)) $((H * 45 / 100)) 500; sleep 6
 expect "Radar pictures" && shot 14-radar-moved
-crown 6 && shot 15-radar-closer
-crown -12 && sleep 4 && shot 15-radar-farther
+crown -2 && sleep 5 && shot 15-radar-closer && differ 14-radar-moved 15-radar-closer "the crown does not zoom in"
+crown 5 && sleep 5 && shot 15-radar-farther && differ 15-radar-closer 15-radar-farther "the crown does not zoom out"
 tap "Back to" --contains && sleep 4 && shot 16-radar-back
 adb shell input swipe $((W * 45 / 100)) $((H * 45 / 100)) $((W * 45 / 100)) $((H * 45 / 100)) 900; sleep 6; shot 17-radar-there
 back
 expect "Radar pictures" && tap "Layers" && shot 18-layers
-tap "Map" && tap "Light" && shot 18-map-styles
+tap "Map" && scroll_to "Light" && tap "Light" && shot 18-map-styles
 back; back
 expect "Radar pictures" && sleep 6 && shot 19-radar-light
 adb shell input swipe 1 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 300; sleep 1.5
 expect "Feels like" --contains && shot 20-left-by-swipe
 
 # ---- Settings ----------------------------------------------------------------------------------------------
-scroll_to "Settings" && tap "Settings" && shot 21-settings
+scroll_to "Settings" && tap "Settings" && expect "Look" && shot 21-settings
 scroll_to "Accent color" && tap "Accent color" && shot 22-accent
-back; back
 
 # ---- Tiles -------------------------------------------------------------------------------------------------
-# What the system asks for while the app is closed.
+# What the system asks for while the app is closed. They are about the first place, which is where the watch is.
 adb shell input keyevent KEYCODE_HOME; sleep 2
 adb shell am kill "$PKG"
 wear SURFACE version
 for tile in WeatherTile DaysTile RadarTile; do
   if wear SURFACE add-tile --ecn component "$PKG/$CODE.glance.$tile"; then
     index=$(echo "$ANSWER" | grep -oE "Index=\[[0-9]+\]" | grep -oE "[0-9]+")
-    wear SYSUI show-tile --ei index "${index:-0}"
-    sleep 12
-    expect "Pittsburgh" && shot "30-$tile"
+    show_tile "${index:-0}"; sleep 8
+    # After a key was pressed, the system marks what can be tapped; a finger that comes and is gone again ends that.
+    adb shell "input motionevent DOWN $((W / 2)) $((H / 2)); input motionevent CANCEL $((W / 2)) $((H / 2))" >/dev/null 2>&1
+    picture "30-$tile"
+    expect "Baton Rouge" --contains
   else
     fail "$tile could not be added"
   fi
 done
-adb shell input tap $((W / 2)) $((H / 2)); sleep 3
+show_tile "${index:-0}"; sleep 3
+adb shell input tap $((W / 2)) $((H / 2)); sleep 6
 expect "Radar pictures" && picture 31-opened-by-tile
 
 # ---- Complications -----------------------------------------------------------------------------------------
+# The face that shows while the watch starts has none, so one of Google's takes its place.
 adb shell input keyevent KEYCODE_HOME; sleep 2
-face=$(grep -oE "ComponentInfo\{[^}]+\}" "$OUT/wallpaper.txt" | head -n 1 | sed 's/.*{//; s/}//')
-log "the watch face is $face"
-for slot in $(seq 0 9) $(seq 100 107); do wear SURFACE set-complication --ecn component "$PKG/$CODE.glance.TemperatureSource" --ecn watchface "$face" --ei slot "$slot" --ei type 3; done
-wear SYSUI show-watchface; sleep 8; shot 40-face
+faces=com.google.android.wearable.watchface
+face=$faces.rwf/$faces.numerique.NumeriqueWatchFaceService
+wear SURFACE set-watchface --ecn component "$face" || fail "the watch face cannot be changed"
+sleep 6
+set=0
+slot=0
+for source in TemperatureSource RainSource WindSource SunSource; do
+  wear SURFACE set-complication --ecn component "$PKG/$CODE.glance.$source" --ecn watchface "$face" --ei slot "$slot" --ei type 3 && set=$((set + 1))
+  slot=$((slot + 1))
+done
+[ "$set" -gt 0 ] || fail "no complication could be put on the face"
+wear SYSUI show-watchface; sleep 10; shot 40-face
 adb shell dumpsys activity services "$PKG" >"$OUT/services.txt"
 
 # ---- A second start ----------------------------------------------------------------------------------------
 app_log
 adb shell am force-stop "$PKG"
-adb shell am start -W -n "$APP" >/dev/null
+start
 expect "Feels like" --contains && shot 50-second-start
 # Without a connection, what was loaded stays.
 adb shell svc wifi disable; adb shell svc data disable; sleep 2
 adb shell am force-stop "$PKG"
-adb shell am start -W -n "$APP" >/dev/null
+start
 expect "Feels like" --contains && shot 51-offline
 open_at true; sleep 5; picture 52-offline-radar
 adb shell svc wifi enable; adb shell svc data enable

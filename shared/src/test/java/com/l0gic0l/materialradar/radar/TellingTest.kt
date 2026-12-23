@@ -1,6 +1,7 @@
 package com.l0gic0l.materialradar.radar
 
 import com.l0gic0l.materialradar.core.Units
+import com.l0gic0l.materialradar.data.Problem
 import com.l0gic0l.materialradar.data.RadarColors
 import java.util.Locale
 import org.junit.Assert.assertEquals
@@ -35,6 +36,18 @@ class TellingTest {
         assertEquals("Wind toward the radar" to "74 km/h along the beam", say(null, -40.0, Scale.KNOTS, metric))
         assertEquals("Hardly any wind along the beam", say(null, 1.0, Scale.KNOTS).first)
         assertEquals("Storm top" to "32,000 ft", say(null, 32.0, Scale.KFT))
+    }
+
+    /** Where there is no picture of a point, nobody knows whether it is dry there. */
+    @Test fun nothingToTell() {
+        val slots = listOf(Slot(Moment(0, "x"), false), Slot(Moment(300, "x"), false))
+        val some = LoopState(slots = slots, index = 1, newest = 1, loaded = setOf(0))
+        assertEquals("before anything is known", "Loading", Telling.silence(LoopState()))
+        assertEquals("Loading", Telling.silence(some.copy(loading = true)))
+        assertEquals("it did not come", "No radar", Telling.silence(some))
+        assertEquals("while it tries again", "No radar", Telling.silence(some.copy(problem = Problem.OFFLINE, loading = true)))
+        assertEquals("the picture shows somewhere else", "Outside the map", Telling.silence(some.copy(index = 0)))
+        assertEquals("the last pictures do, as there are no new ones", "No radar", Telling.silence(some.copy(index = 0, problem = Problem.OFFLINE)))
     }
 
     @Test fun legends() {
