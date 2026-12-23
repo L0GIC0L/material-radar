@@ -94,8 +94,11 @@ class WeatherWidgetReceiver : Receiver() {
 private val WHITE = ColorProvider(Color.White, Color.White)
 private val MARGIN = 8.dp
 
-/** The least height of the sky above the hours and the days. */
-private val TILE = 106.dp
+/** The part of the sky's height, from below, that words leave to the hills. */
+private const val HILLS = 0.1f
+
+/** The least height of the sky above the hours and the days: room for the place, how warm it is, and the weather or a warning. */
+private val Context.tile get() = ((9 + line(14f) * 2 + line(34f)) / (1 - HILLS)).dp
 
 @Composable
 internal fun WeatherWidgetContent(facts: Facts) {
@@ -124,9 +127,10 @@ internal fun WeatherWidgetContent(facts: Facts) {
                 val s = context.letters
                 val wide = size.width - MARGIN * 2
                 val room = size.height - MARGIN * 2
-                // The hours first, then the days if at least three of them fit; what is left goes to the sky.
-                val hours = if (narrow || room < 84.dp * s + TILE) 0.dp else 84.dp * s
-                val rest = room - hours - if (narrow) TILE else TILE * (0.6f + 0.4f * s)
+                // The hours first, at least without their chance of rain, then the days if three of them fit; what is left goes to the sky.
+                val least = (30 + context.line(12f) + context.line(14f)).dp
+                val hours = if (narrow || room < least + context.tile) 0.dp else min(least + context.line(11f).dp, room - context.tile)
+                val rest = room - hours - context.tile
                 val days = if (rest >= ROW * s * 3) rest else 0.dp
                 Tile(facts, place, f, inks, DpSize(wide, room - hours - days), inner, stamp = !narrow)
                 if (hours > 0.dp) Hours(facts, f, inks, DpSize(wide, hours), GlanceModifier.fillMaxWidth().height(hours))
@@ -148,28 +152,32 @@ private fun Tile(facts: Facts, place: Place, f: Forecast, inks: Inks, size: DpSi
     val plain = facts.setup.plain
     val ink = if (plain) inks.of { onPrimaryContainer } else WHITE
     val night = context.night
-    val sky = if (plain) null else remember(now, size, round, night, facts.prefs) {
-        // A widget is drawn for up to four sizes at once, which share what Android allows. A fifth is left for the rest.
-        val fine = sqrt(Widgets.limit(context) / 5 / (4 * size.width.value * size.height.value))
-        skyPicture(SkyState.of(now, place.at, f.zoneId, facts.now), if (night) inks.dark else inks.light, night, size, Density(minOf(density, fine)), round).asAndroidBitmap()
-    }
-    val label = Condition.of(now.code).label(now.day)
     val span = today?.let { "${units.temp(maxOf(it.high, now.temp))} / ${units.temp(minOf(it.low, now.temp))}" }
 
     // What fits above the hills, or without them above the edge, from the most to the least important.
-    var room = size.height.value - 8 - if (plain) 4f else size.height.value * 0.14f
-    val single = room < context.line(14f) + context.line(34f)
-    if (!single) room -= context.line(14f) + context.line(34f)
+    val height = size.height.value - 8
+    var room = height - if (plain) 4f else size.height.value * HILLS
+    val base = if (room >= context.line(14f) + context.line(34f)) 34f else 28f
+    val single = room < context.line(14f) + context.line(base)
+    if (!single) room -= context.line(14f) + context.line(base)
     val says = !single && room >= context.line(14f)
     if (says) room -= context.line(14f)
-    val spans = !single && span != null && room >= context.line(13f)
+    val spans = says && span != null && room >= context.line(13f)
     if (spans) room -= context.line(13f)
-    val large = if (single) listOf(28f, 24f, 20f).firstOrNull { context.line(it) <= size.height.value - 8 } ?: 16f
-    else listOf(52f, 41f).firstOrNull { context.line(it) <= room + context.line(34f) } ?: 34f
+    // The last third of the width belongs to the sun and the moon.
+    val large = if (single) listOf(28f, 24f, 20f, 16f).firstOrNull { context.line(it) <= height } ?: 12f
+    else listOf(52f, 41f).firstOrNull { context.line(it) <= room + context.line(base) && 16 + context.width(units.temp(now.temp), it) <= size.width.value * 0.7f } ?: base
+
+    val sky = if (plain) null else remember(now, size, round, night, facts.prefs) {
+        // A widget is drawn for up to four sizes at once, which share what Android allows. A fifth is left for the rest.
+        val fine = sqrt(Widgets.limit(context) / 5 / (4 * size.width.value * size.height.value))
+        skyPicture(SkyState.of(now, place.at, f.zoneId, facts.now), if (night) inks.dark else inks.light, night, size, Density(minOf(density, fine)), round, disc = !single).asAndroidBitmap()
+    }
+    val label = Condition.of(now.code).label(now.day)
 
     val ground = if (sky != null) GlanceModifier.background(ImageProvider(sky), ContentScale.FillBounds) else GlanceModifier.background(inks.of { primaryContainer }).cornerRadius(round)
     Box(GlanceModifier.size(size.width, size.height).then(ground).semantics { contentDescription = "${place.name}: ${units.temp(now.temp)}, $label" + (span?.let { ", high and low $it" } ?: "") + (alert?.let { ", ${it.event}" } ?: "") }) {
-        if (plain && size.width >= 120.dp) {
+        if (plain && !single && size.width >= 120.dp) {
             val tight = size.width < 170.dp
             Box(GlanceModifier.fillMaxSize().padding(end = 12.dp, bottom = if (tight) 8.dp else 0.dp, top = if (stamp) 36.dp else 0.dp), if (tight) Alignment.BottomEnd else Alignment.CenterEnd) {
                 Glyph(now.code, now.day, if (tight) 28.dp else min(56.dp, size.height * 0.5f), facts.prefs, inks, ink)
@@ -179,23 +187,30 @@ private fun Tile(facts: Facts, place: Place, f: Forecast, inks: Inks, size: DpSi
             if (single) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(units.temp(now.temp), style = words(ink, large, bold = true), maxLines = 1)
+                    if (alert != null) Sign(alert.event, ink, GlanceModifier.padding(start = 8.dp))
                     Text(place.name, GlanceModifier.padding(start = 8.dp), words(ink, 13f), maxLines = 1)
                 }
                 return@Column
             }
             Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (alert != null && !says) Sign(alert.event, ink, GlanceModifier.padding(end = 4.dp))
                 Text(place.name, GlanceModifier.defaultWeight(), words(ink, 14f, bold = true), maxLines = 1)
                 if (stamp) Stamp(facts, f, ink)
             }
             Text(units.temp(now.temp), style = words(ink, large, bold = true), maxLines = 1)
             if (says) Row(verticalAlignment = Alignment.CenterVertically) {
-                if (alert != null) Image(ImageProvider(R.drawable.ic_warning), null, GlanceModifier.padding(end = 4.dp).size(18.dp, 14.dp), colorFilter = ColorFilter.tint(ink))
+                if (alert != null) Sign(null, ink, GlanceModifier.padding(end = 4.dp))
                 Text(alert?.event ?: label, style = words(ink, 14f), maxLines = 1)
             }
             if (spans) Text(span!!, style = words(ink, 13f), maxLines = 1)
         }
     }
 }
+
+/** The sign of a warning. It [says] which one where that is not written beside it. */
+@Composable
+private fun Sign(says: String?, ink: androidx.glance.unit.ColorProvider, modifier: GlanceModifier) =
+    Image(ImageProvider(R.drawable.ic_warning), says, modifier.size(18.dp, 14.dp), colorFilter = ColorFilter.tint(ink))
 
 /** When this was new, and a button for something newer. */
 @Composable
@@ -214,9 +229,9 @@ private fun Hours(facts: Facts, f: Forecast, inks: Inks, size: DpSize, modifier:
     val context = LocalContext.current
     val hours = f.hoursFrom(facts.now).drop(1).take((size.width.value / (50 * context.letters)).toInt().coerceIn(1, 9))
     // The chance of rain gives way to the symbol, the symbol to the words, and those shrink if nothing else is left.
-    val words = context.line(12f) + context.line(14f)
-    val fit = (size.height.value * 0.97f / words).coerceAtMost(1f)
-    val room = size.height.value - words * fit - 2
+    fun words(part: Float) = context.line(12 * part) + context.line(14 * part)
+    val fit = listOf(1f, 0.9f, 0.8f, 0.7f, 0.6f).firstOrNull { words(it) <= size.height.value } ?: 0.5f
+    val room = size.height.value - words(fit) - 2
     val chances = room >= 26 + context.line(11f) && hours.any { (it.chance ?: 0) >= 20 }
     Row(modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         for (h in hours) Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {

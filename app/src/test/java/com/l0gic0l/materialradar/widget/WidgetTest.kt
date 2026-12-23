@@ -11,6 +11,7 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.RemoteViews
 import android.widget.ScrollView
@@ -125,7 +126,7 @@ class WidgetTest {
 
     @Test fun noLineIsCutOffInAnySize() = runTest {
         val cut = mutableListOf<String>()
-        for (letters in listOf(1f, 1.3f, 1.6f)) {
+        for (letters in listOf(1f, 1.3f, 1.6f, 2f)) {
             RuntimeEnvironment.setFontScale(letters)
             for (plain in listOf(true, false)) for (w in listOf(130, 180, 260, 340)) for (h in 60..420 step 15) {
                 val lines = view(DpSize(w.dp, h.dp)) { WeatherWidgetContent(facts(setup = WidgetSetup(plain = plain), warned = true)) }.cut()
@@ -135,6 +136,53 @@ class WidgetTest {
         assertTrue("${cut.size} sizes:\n${cut.joinToString("\n")}", cut.isEmpty())
     }
 
+    /** Where its name does not fit, there is at least its sign. */
+    @Test fun aWarningIsNeverLeftOut() = runTest {
+        val warning = "Winter Storm Warning"
+        val without = mutableListOf<String>()
+        for (letters in listOf(1f, 1.3f, 2f)) {
+            RuntimeEnvironment.setFontScale(letters)
+            for (plain in listOf(true, false)) for (w in listOf(110, 180, 260, 367)) for (h in 60..420 step 15) {
+                val v = view(DpSize(w.dp, h.dp)) { WeatherWidgetContent(facts(setup = WidgetSetup(plain = plain), warned = true)) }
+                val named = warning in v.texts()
+                val sign = v.find { it is ImageView && it.contentDescription == warning } != null
+                if (!named && (!sign || h >= 160 && letters < 1.5f)) without += "$w x $h, letters $letters, ${if (plain) "plain" else "sky"}: ${v.texts().take(4)}"
+            }
+        }
+        assertTrue("${without.size} sizes:\n${without.joinToString("\n")}", without.isEmpty())
+    }
+
+    /** A row of the home screen is about 90 dp high on many phones. Beside the number the name would lie on the moon. */
+    @Test fun inOneRowTheNameStandsAboveTheNumber() = runTest {
+        for (plain in listOf(true, false)) assertEquals(listOf("Pittsburgh", "47°"), view(DpSize(300.dp, 90.dp)) { WeatherWidgetContent(facts(setup = WidgetSetup(plain = plain))) }.texts().take(2))
+    }
+
+    @Test fun warned() = runTest {
+        val plain = WidgetSetup(plain = true)
+        val rows = listOf(70, 90).map { DpSize(300.dp, it.dp) }
+        sheet("widget_rows", *rows.flatMap { listOf(it to facts(), it to facts(warned = true), it to facts(warned = true, setup = plain)) }.toTypedArray())
+        sheet("widget_warned", small to facts(warned = true), wide to facts(warned = true), square to facts(warned = true), DpSize(367.dp, 343.dp) to facts(warned = true))
+    }
+
+    /** A clear sky at [at] over a place with this many degrees, in Celsius. */
+    private fun degrees(at: Instant, warm: Double, setup: WidgetSetup = WidgetSetup()): Facts {
+        val f = Fixtures.pittsburgh
+        return facts(at, setup = setup).copy(report = Report(home.at, f.copy(hours = f.hours.map { it.copy(temp = warm, code = 0, cloud = 0) }, now = f.now.copy(temp = warm, code = 0, cloud = 0))))
+    }
+
+    /** The sun and the moon stand in the last third. */
+    @Test fun aLongNumberEndsBeforeTheSun() = runTest {
+        val noon = Instant.parse("2026-12-23T17:20:00Z")
+        val squares = listOf(150, 165, 180, 200).map { DpSize(it.dp, it.dp) }
+        sheet("widget_squares", *listOf(squares[0], squares[2]).flatMap { listOf(it to degrees(noon, 38.9), it to degrees(Fixtures.recorded, -24.0), it to degrees(noon, 38.9, WidgetSetup(plain = true))) }.toTypedArray())
+        for (size in squares) for ((warm, says) in listOf(38.9 to "102°", -24.0 to "−11°", 20.0 to "68°")) {
+            val v = view(size) { WeatherWidgetContent(degrees(noon, warm)) }
+            val number = v.find { it is TextView && it.text.toString() == says }!!
+            val right = generateSequence(number) { it.parent as? View }.sumOf { it.left } + number.width
+            assertTrue("$says ends at $right of ${v.width}", right <= v.width * 0.7f)
+        }
+    }
+
     @Test fun saysWhatIsMissing() = runTest {
         assertEquals(listOf("Tap to add a place"), view(small) { WeatherWidgetContent(facts(place = null)) }.texts())
         assertEquals(listOf("Pittsburgh: no forecast yet"), view(small) { WeatherWidgetContent(facts(known = false)) }.texts())
@@ -142,7 +190,7 @@ class WidgetTest {
 
     @Test fun showsNowTheHoursAndTheDays() = runTest {
         val texts = view(huge) { WeatherWidgetContent(facts()) }.texts()
-        assertTrue("$texts", listOf("Pittsburgh", "47°", "8 PM", "Wed", "Thu").all { it in texts })
+        assertTrue("$texts", listOf("Pittsburgh", "47°", "Clear", "8 PM", "Wed", "Thu").all { it in texts })
         val little = view(small) { WeatherWidgetContent(facts()) }.texts()
         assertTrue("$little", "Wed" !in little && "47°" in little)
     }

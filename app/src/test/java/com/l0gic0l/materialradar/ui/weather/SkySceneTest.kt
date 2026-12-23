@@ -8,9 +8,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.l0gic0l.materialradar.core.Condition
@@ -63,6 +68,22 @@ class SkySceneTest {
 
     @Test fun light() = sheet(ThemeMode.LIGHT, "light")
     @Test fun dark() = sheet(ThemeMode.DARK, "dark")
+
+    @Test fun aSkyFullOfWordsCanDoWithoutItsMoon() {
+        val night = SkyState(Condition(Sky.CLEAR), 0, -40.0, 0.5f, 0.5f, false, 3f)
+        fun bright(disc: Boolean) = skyPicture(night, lightColorScheme(), false, DpSize(160.dp, 54.dp), Density(2f), disc = disc).toPixelMap().let { p -> (0 until p.width).sumOf { x -> (0 until p.height).count { y -> p[x, y].luminance() > 0.6f } } }
+        assertTrue("${bright(true)}", bright(true) > 1000)
+        assertTrue("${bright(false)}", bright(false) < 100)
+    }
+
+    @Test fun inANarrowSkyTheMoonLeavesRoomForTheNumber() {
+        val night = SkyState(Condition(Sky.CLEAR), 0, -40.0, 0.5f, 0.5f, false, 3f)
+        for (w in 130..260 step 10) {
+            val p = skyPicture(night, lightColorScheme(), false, DpSize(w.dp, 170.dp), Density(1f)).toPixelMap()
+            val left = (0 until p.width).first { x -> (0 until p.height).count { y -> p[x, y].luminance() > 0.6f } > 5 }
+            assertTrue("it begins at $left of $w", left >= w * 0.7f)
+        }
+    }
 
     @Test fun followsTheSunOfThePlace() {
         val now = Fixtures.pittsburgh.now

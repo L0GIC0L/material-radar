@@ -116,11 +116,11 @@ private class Scene(private val state: SkyState, private val look: SkyLook, priv
     /** Behind the text on the left the clouds are only a breath. */
     private val cloudInk = Brush.horizontalGradient(0f to look.cloud.copy(alpha = 0.06f), 0.42f to look.cloud.copy(alpha = 0.1f), 0.78f to look.cloud.copy(alpha = 0.9f), 1f to look.cloud.copy(alpha = 0.95f), endX = w)
 
-    /** The scene [t] seconds in, moved aside by [s]. */
-    fun DrawScope.draw(t: Float, s: Float, full: Boolean, open: Boolean) {
+    /** The scene [t] seconds in, moved aside by [s]; without its sun or moon if there is no place for a [disc]. */
+    fun DrawScope.draw(t: Float, s: Float, full: Boolean, open: Boolean, disc: Boolean = true) {
         drawRect(sky)
         stars(specks, look, t, line, full)
-        translate(left = -s * 0.15f) { if (state.altitude > -1.2) sunDisc(state, look, sunny, t, line) else moonDisc(state, look, line) }
+        if (disc) translate(left = -s * 0.15f) { if (state.altitude > -1.2) sunDisc(state, look, sunny, t, line) else moonDisc(state, look, line) }
         clouds(cloudShapes, look, cloudInk, t, state.wind, s)
         if (state.condition.sky == Sky.FOG) fog(look, t, line)
         if (full && state.condition.sky == Sky.THUNDER) lightning(t, line)
@@ -165,14 +165,14 @@ fun SkyScene(state: SkyState, modifier: Modifier = Modifier, active: Boolean = t
     )
 }
 
-/** The same as a still picture, for widgets. [round] cuts its corners off. */
-internal fun skyPicture(state: SkyState, scheme: ColorScheme, dark: Boolean, size: DpSize, density: Density, round: Dp = 0.dp): ImageBitmap = with(density) {
+/** The same as a still picture, for widgets. [round] cuts its corners off; without its [disc] there are words all over it. */
+internal fun skyPicture(state: SkyState, scheme: ColorScheme, dark: Boolean, size: DpSize, density: Density, round: Dp = 0.dp, disc: Boolean = true): ImageBitmap = with(density) {
     val pixels = Size(size.width.toPx(), size.height.toPx())
     val out = ImageBitmap(pixels.width.toInt().coerceAtLeast(1), pixels.height.toInt().coerceAtLeast(1))
     val look = lookOf(state, scheme, dark)
     val scene = Scene(state, look, Scene.hill(state, look, scheme, dark), pixels, this)
     CanvasDrawScope().draw(this, LayoutDirection.Ltr, Canvas(out), pixels) {
-        clipPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, pixels), CornerRadius(round.toPx()))) }) { with(scene) { draw(MOMENT, 0f, full = false, open = false) } }
+        clipPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, pixels), CornerRadius(round.toPx()))) }) { with(scene) { draw(MOMENT, 0f, full = false, open = false, disc) } }
     }
     out
 }
@@ -244,8 +244,8 @@ private fun DrawScope.stars(specks: List<Speck>, look: SkyLook, t: Float, line: 
     }
 }
 
-/** In a low picture, such as a widget's, the sun and the moon are smaller, and keep away from the text and the upper edge. */
-private val DrawScope.small get() = (size.height / 200.dp.toPx()).coerceIn(0.5f, 1f)
+/** In a low or narrow picture, such as a widget's, the sun and the moon are smaller, and keep away from the text and the upper edge. */
+private val DrawScope.small get() = minOf(size.height / 200.dp.toPx(), size.width / 260.dp.toPx()).coerceIn(0.5f, 1f)
 
 /** Where the sun or the moon stands: right of the text, and the higher the closer it is to the middle of its way. */
 private fun DrawScope.station(course: Float, high: Float, line: Float) = small.let { s -> Offset(size.width * (0.7f + 0.1f * (1 - s) + (0.14f + 0.08f * s) * course), line * (0.93f - 0.66f * s * high.coerceIn(0f, 1f))) }
