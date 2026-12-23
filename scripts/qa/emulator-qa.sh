@@ -26,8 +26,15 @@ dump() {
 }
 find_node() { python3 "$HERE/ui.py" find "$OUT/ui.xml" "$@"; }
 
-# Only the picture: for what never stands still long enough to be read.
-picture() { alive; adb exec-out screencap -p >"$OUT/$1.png" 2>/dev/null; log "picture $1.png"; }
+# Only the picture: for what never stands still long enough to be read. A folding phone has two screens, and
+# wants to be told which to take: the one inside, then the one on its cover.
+picture() {
+  alive
+  local ids part=""
+  ids=$(adb shell dumpsys SurfaceFlinger --display-id | grep -oE "^Display [0-9]+" | grep -oE "[0-9]+")
+  for id in $ids; do adb exec-out screencap -p -d "$id" >"$OUT/$1$part.png" 2>/dev/null; part="-cover"; done
+  log "picture $1.png"
+}
 
 shot() {
   sleep 1
