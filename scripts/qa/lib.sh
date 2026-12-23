@@ -89,15 +89,15 @@ expect() {
 # Waits for the weather, of which $1 is a part. The weather service counts requests by address, and this machine shares
 # its own with many others. When they have asked too much within a minute, the app offers to try again.
 weather() {
-  local busy=0
+  local tries=0
   for _ in $(seq 1 60); do
     alive
     if dump; then
       if find_node "$1" --contains >/dev/null; then log "ok: '$1' is shown"; return 0; fi
       if find_node "Try again" >/dev/null; then
-        busy=$((busy + 1))
-        [ "$busy" -gt 6 ] && break
-        log "the weather service is busy"
+        tries=$((tries + 1))
+        [ "$tries" -gt 6 ] && break
+        log "no weather yet: $(grep -oE 'No connection|The service [^"]*' "$OUT/ui.xml" | head -n 1)"
         sleep 25
         tap "Try again"
         sleep 3
@@ -109,6 +109,23 @@ weather() {
   # Nothing after this could succeed.
   log "FAIL: there is no weather to be had; to this machine the service says: $(curl -sS --max-time 20 "https://api.open-meteo.com/v1/forecast?latitude=40.44&longitude=-80&current=temperature_2m" 2>&1 | cut -c 1-300)"
   exit 1
+}
+
+# Waits for the emulator's network. When the device unlocks while the settings of its SIM card are still being loaded,
+# Android 14 tells nobody that they are there, and never turns to mobile data. Off and on again, the radio loads them anew.
+online() {
+  local i net
+  for i in $(seq 1 40); do
+    alive
+    net=$(adb shell dumpsys connectivity 2>/dev/null | tr -d '\r' | sed -n 's/^ *Active default network: \([0-9][0-9]*\).*/\1/p' | head -n 1)
+    [ -n "$net" ] && { log "the emulator's network is $net"; return 0; }
+    if [ $((i % 10)) = 0 ]; then
+      log "no network yet, so the radio goes off and on"
+      adb shell cmd connectivity airplane-mode enable; sleep 3; adb shell cmd connectivity airplane-mode disable
+    fi
+    sleep 2
+  done
+  log "the emulator seems to have no network"
 }
 
 size() {
@@ -150,6 +167,7 @@ begin() {
   if ! grep -q Success "$OUT/install.txt"; then fail "install failed"; exit 1; fi
   adb shell pm clear "$PKG" >/dev/null
   size
+  online
 }
 
 # Evidence: crashes, hangs and whether the app is still running.

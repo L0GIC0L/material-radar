@@ -206,13 +206,17 @@ expect "Radar pictures" && picture 31-opened-by-tile
 to_face
 faces=com.google.android.wearable.watchface
 face=$faces.rwf/$faces.numerique.NumeriqueWatchFaceService
-wear SURFACE set-watchface --ecn component "$face" || fail "the watch face cannot be changed"
-sleep 6
 set=0
-slot=0
-for source in TemperatureSource RainSource WindSource SunSource; do
-  wear SURFACE set-complication --ecn component "$PKG/$CODE.glance.$source" --ecn watchface "$face" --ei slot "$slot" --ei type 3 && set=$((set + 1))
-  slot=$((slot + 1))
+for _ in 1 2 3; do
+  wear SURFACE set-watchface --ecn component "$face" || fail "the watch face cannot be changed"
+  sleep 6
+  slot=0
+  for source in TemperatureSource RainSource WindSource SunSource; do
+    wear SURFACE set-complication --ecn component "$PKG/$CODE.glance.$source" --ecn watchface "$face" --ei slot "$slot" --ei type 3 && set=$((set + 1))
+    slot=$((slot + 1))
+  done
+  # Now and then a face that was chosen a moment ago says it has no room for any, on Wear OS 3.
+  [ "$set" -gt 0 ] && break
 done
 [ "$set" -gt 0 ] || fail "no complication could be put on the face"
 wear SYSUI show-watchface; sleep 10; shot 40-face
