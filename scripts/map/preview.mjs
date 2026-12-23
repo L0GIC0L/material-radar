@@ -1,6 +1,6 @@
 // Draws the app's own map styles with MapLibre in a browser, so that they can be looked at without a phone.
 //
-//   ./gradlew :app:testDebugUnitTest --tests '*BaseMapTest'     writes the styles to app/build/map
+//   ./gradlew :shared:testDebugUnitTest --tests '*BaseMapTest'  writes the styles to shared/build/map
 //   cd scripts/map && npm install
 //   node preview.mjs                                            checks every style
 //   node preview.mjs '[{"out":"a.png","style":"theme-dark.json","lon":-97.4,"lat":35.2,"zoom":7,"radar":"vivid","marks":true}]'
@@ -16,7 +16,7 @@ import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 // Unlike import, this also finds a Playwright that is installed for the whole machine.
 const { chromium } = createRequire(import.meta.url)('playwright');
 const here = path.dirname(fileURLToPath(import.meta.url));
-const styles = path.join(here, '../../app/build/map');
+const styles = path.join(here, '../../shared/build/map');
 
 if (!process.argv[2]) {
   let bad = 0;

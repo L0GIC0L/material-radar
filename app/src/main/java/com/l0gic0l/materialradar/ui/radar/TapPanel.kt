@@ -144,7 +144,7 @@ private fun MarkCard(m: Mark, shape: Shape, read: suspend (String) -> String?) {
     var open by remember(m) { mutableStateOf(false) }
     var bulletin by remember(m) { mutableStateOf<String?>(null) }
     var failed by remember(m) { mutableStateOf(false) }
-    LaunchedEffect(open) { if (open && bulletin == null && m.more != null) read(m.more).let { bulletin = it; failed = it == null } }
+    LaunchedEffect(open) { if (open && bulletin == null) m.more?.let { more -> read(more).let { bulletin = it; failed = it == null } } }
     val ink = if (Marks.light(m.color)) Color(0xFF101010) else Color.White
     Surface(shape = shape, color = scheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {

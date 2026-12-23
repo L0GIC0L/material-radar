@@ -17,7 +17,7 @@ import com.l0gic0l.materialradar.MainActivity
 import com.l0gic0l.materialradar.R
 import com.l0gic0l.materialradar.data.IconStyle
 import com.l0gic0l.materialradar.data.UiPrefs
-import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.data.ThemeMode
 import com.l0gic0l.materialradar.ui.theme.schemeOf
 import com.l0gic0l.materialradar.ui.weather.GlyphColors
 import com.l0gic0l.materialradar.ui.weather.weatherPicture

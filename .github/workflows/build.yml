@@ -47,5 +47,5 @@ jobs:
         with:
           name: test-pictures-and-reports
           path: |
-            app/src/test/screenshots
-            app/build/reports
+            */src/test/screenshots
+            */build/reports

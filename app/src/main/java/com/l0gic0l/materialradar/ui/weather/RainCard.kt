@@ -36,14 +36,6 @@ import com.l0gic0l.materialradar.ui.theme.LocalUnits
 import com.l0gic0l.materialradar.ui.theme.corner
 import java.time.Instant
 
-/** Where a rate in mm/h stands between nothing and a cloudburst: a third each for light, moderate and heavy rain. */
-internal fun rainLevel(rate: Double): Float = when {
-    rate <= 0 -> 0f
-    rate < 2.5 -> (rate / 2.5).toFloat() / 3
-    rate < 7.6 -> (1 + ((rate - 2.5) / 5.1).toFloat()) / 3
-    else -> (2 + ((rate - 7.6) / 22.4).toFloat().coerceAtMost(1f)) / 3
-}
-
 /** The next hours by the quarter: one line while it stays dry, a chart when something falls. */
 @Composable
 internal fun RainCard(f: Forecast, now: Instant, modifier: Modifier = Modifier) {

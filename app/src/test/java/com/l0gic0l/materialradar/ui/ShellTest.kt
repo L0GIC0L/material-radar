@@ -35,7 +35,7 @@ import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.map.MapHost
 import com.l0gic0l.materialradar.map.MapState
 import com.l0gic0l.materialradar.ui.adaptive.Fold
-import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.data.ThemeMode
 import java.time.Instant
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

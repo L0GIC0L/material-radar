@@ -48,7 +48,7 @@ import com.l0gic0l.materialradar.ui.home
 import com.l0gic0l.materialradar.ui.modelOf
 import com.l0gic0l.materialradar.ui.pretendApp
 import com.l0gic0l.materialradar.ui.until
-import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.data.ThemeMode
 import com.l0gic0l.materialradar.widget.RadarWidgetReceiver
 import com.l0gic0l.materialradar.widget.WeatherWidgetReceiver
 import java.io.ByteArrayInputStream

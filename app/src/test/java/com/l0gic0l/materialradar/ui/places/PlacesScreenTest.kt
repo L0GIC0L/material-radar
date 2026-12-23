@@ -35,7 +35,7 @@ import com.l0gic0l.materialradar.ui.far
 import com.l0gic0l.materialradar.ui.home
 import com.l0gic0l.materialradar.ui.modelOf
 import com.l0gic0l.materialradar.ui.pass
-import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.data.ThemeMode
 import com.l0gic0l.materialradar.ui.until
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull

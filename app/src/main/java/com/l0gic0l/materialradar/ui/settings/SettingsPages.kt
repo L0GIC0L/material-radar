@@ -121,7 +121,7 @@ import com.l0gic0l.materialradar.data.surprise
 import com.l0gic0l.materialradar.ui.radar.MapStyleChoice
 import com.l0gic0l.materialradar.ui.radar.OverlayChoice
 import com.l0gic0l.materialradar.ui.radar.PaletteChoice
-import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.data.ThemeMode
 import com.l0gic0l.materialradar.work.GadgetApp
 
 /** One setting. The search looks through [title] and [words]. */

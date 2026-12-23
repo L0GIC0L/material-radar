@@ -24,7 +24,7 @@ import com.l0gic0l.materialradar.data.WidgetSetup
 import com.l0gic0l.materialradar.ui.Stage
 import com.l0gic0l.materialradar.ui.away
 import com.l0gic0l.materialradar.ui.home
-import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.data.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

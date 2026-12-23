@@ -25,7 +25,7 @@ import com.l0gic0l.materialradar.ui.Stage
 import com.l0gic0l.materialradar.ui.adaptive.Fold
 import com.l0gic0l.materialradar.ui.modelOf
 import com.l0gic0l.materialradar.ui.until
-import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.data.ThemeMode
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import org.junit.Assert.assertEquals

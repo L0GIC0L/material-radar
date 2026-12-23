@@ -39,7 +39,7 @@ import com.l0gic0l.materialradar.ui.adaptive.Fold
 import com.l0gic0l.materialradar.ui.far
 import com.l0gic0l.materialradar.ui.home
 import com.l0gic0l.materialradar.ui.modelOf
-import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.data.ThemeMode
 import com.l0gic0l.materialradar.ui.until
 import java.time.Instant
 import org.junit.Assert.assertEquals

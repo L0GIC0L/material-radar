@@ -35,4 +35,4 @@ google-services.json
 *.hprof
 
 # Pictures the screen tests take; CI keeps them with each run
-app/src/test/screenshots/
+**/src/test/screenshots/
