@@ -228,6 +228,13 @@ class SettingsScreenTest {
         shot("watch_none")
     }
 
+    @Test fun showsTheWayToTheAppForWatches() {
+        show(first = "updates")
+        tap("Material Radar for Wear OS")
+        val opened = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
+        assertEquals("https://github.com/L0GIC0L/material-radar/releases/latest", opened?.dataString)
+    }
+
     @Test fun theWeatherGoesToTheWatchOnceItIsSwitchedOn() {
         fun sent() = shadowOf(ApplicationProvider.getApplicationContext<Application>()).broadcastIntents.map { it.`package` }
         pretendApp(GADGETBRIDGE, "Gadgetbridge")

@@ -111,7 +111,7 @@ The second line leaves APKs that can be installed right away in `app/build/outpu
 apps need is in `shared`.
 
 Two workflows run on every pull request. One tests and builds. The other drives the apps on emulators (`scripts/qa`): a
-phone, a foldable, an old phone with Android 8, and watches with Wear OS 4, 5 and 6. It sends the weather to the real
+phone, a foldable, an old phone with Android 8, and watches with Wear OS 3, 4, 5 and 6. It sends the weather to the real
 Gadgetbridge, and keeps the screenshots.
 
 ## License

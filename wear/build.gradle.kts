@@ -15,8 +15,8 @@ android {
         targetSdk = 36
         versionCode = 3
         versionName = "1.2.0"
-        // Most watches run 32-bit apps, the newest 64-bit ones, and the emulator x86_64.
-        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+        // Most watches run 32-bit apps, the newest 64-bit ones, and the emulator x86_64; the one with Wear OS 3 needs -Px86.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", if (providers.gradleProperty("x86").isPresent) "x86" else "x86_64") }
     }
 
     buildTypes {

@@ -17,7 +17,8 @@ jobs:
           - { app: app, device: pixel_fold, api: 34, image: google_apis }
           # The oldest Android the app runs on, which has an older Java inside and other widgets.
           - { app: app, device: pixel_2, api: 26, image: google_apis }
-          # Watches with Wear OS 4, 5 and 6. The last one goes back in Android's newer way.
+          # Watches with Wear OS 3, 4, 5 and 6. The last one goes back in Android's newer way.
+          - { app: wear, device: wearos_large_round, api: 30, image: android-wear, arch: x86 }
           - { app: wear, device: wearos_small_round, api: 33, image: android-wear }
           - { app: wear, device: wearos_large_round, api: 34, image: android-wear }
           - { app: wear, device: wearos_large_round, api: 36, image: android-wear-signed }
@@ -36,7 +37,7 @@ jobs:
 
       # The build people install, which R8 has shrunk: what breaks there never shows in the debug one.
       - name: Build release APK
-        run: ./gradlew :${{ matrix.app }}:assembleRelease -PdebugSigned
+        run: ./gradlew :${{ matrix.app }}:assembleRelease -PdebugSigned ${{ matrix.arch && format('-P{0}', matrix.arch) }}
 
       # Hardware acceleration for the emulator.
       - name: Enable KVM
@@ -66,7 +67,7 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           target: ${{ matrix.image }}
-          arch: x86_64
+          arch: ${{ matrix.arch || 'x86_64' }}
           profile: ${{ matrix.device }}
           cores: 4
           ram-size: 4096M

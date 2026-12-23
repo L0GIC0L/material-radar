@@ -343,6 +343,7 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, versi
                     for (g in gadgets) switch("Send to ${g.name}", "Your places and their weather after every update, for the watch or band it looks after", Icons.Rounded.Watch, g.id in p.gadgets) { copy(gadgets = if (it) this.gadgets + g.id else this.gadgets - g.id) }
                     if (gadgets.any { it.id in p.gadgets }) action("Send now", "Most watches show the first of your places", Icons.AutoMirrored.Rounded.Send, act.send)
                     if (gadgets.isEmpty()) action("Gadgetbridge", "Not on this phone. That free app looks after watches and bands of many makers, and can show them the weather from here.", Icons.Rounded.Watch) { act.browse("https://gadgetbridge.org") }
+                    action("Material Radar for Wear OS", "An app of its own for watches with Wear OS 3 or later. It has the radar as well, and needs no phone.", Icons.Rounded.Watch) { act.browse("https://github.com/L0GIC0L/material-radar/releases/latest") }
                 },
                 group("Notifications") {
                     choice(
