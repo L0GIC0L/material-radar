@@ -156,16 +156,16 @@ private fun Tile(facts: Facts, place: Place, f: Forecast, inks: Inks, size: DpSi
     val label = Condition.of(now.code).label(now.day)
     val span = today?.let { "${units.temp(maxOf(it.high, now.temp))} / ${units.temp(minOf(it.low, now.temp))}" }
 
-    // What fits above the hills, from the most to the least important.
-    val s = context.letters
-    var room = size.height.value - 8 - if (plain) 8f else size.height.value * 0.2f
-    val single = room < 57 * s
-    if (!single) room -= 57 * s
-    val says = !single && room >= 18 * s
-    if (says) room -= 18 * s
-    val spans = !single && span != null && room >= 17 * s
-    if (spans) room -= 17 * s
-    val large = if (single) 28f else if (room >= 21 * s) 52f else if (room >= 14 * s) 41f else 34f
+    // What fits above the hills, or without them above the edge, from the most to the least important.
+    var room = size.height.value - 8 - if (plain) 4f else size.height.value * 0.14f
+    val single = room < context.line(14f) + context.line(34f)
+    if (!single) room -= context.line(14f) + context.line(34f)
+    val says = !single && room >= context.line(14f)
+    if (says) room -= context.line(14f)
+    val spans = !single && span != null && room >= context.line(13f)
+    if (spans) room -= context.line(13f)
+    val large = if (single) listOf(28f, 24f, 20f).firstOrNull { context.line(it) <= size.height.value - 8 } ?: 16f
+    else listOf(52f, 41f).firstOrNull { context.line(it) <= room + context.line(34f) } ?: 34f
 
     val ground = if (sky != null) GlanceModifier.background(ImageProvider(sky), ContentScale.FillBounds) else GlanceModifier.background(inks.of { primaryContainer }).cornerRadius(round)
     Box(GlanceModifier.size(size.width, size.height).then(ground).semantics { contentDescription = "${place.name}: ${units.temp(now.temp)}, $label" + (span?.let { ", high and low $it" } ?: "") + (alert?.let { ", ${it.event}" } ?: "") }) {
@@ -211,15 +211,21 @@ private fun Stamp(facts: Facts, f: Forecast, ink: androidx.glance.unit.ColorProv
 /** The next hours side by side. */
 @Composable
 private fun Hours(facts: Facts, f: Forecast, inks: Inks, size: DpSize, modifier: GlanceModifier) {
-    val s = LocalContext.current.letters
-    val hours = f.hoursFrom(facts.now).drop(1).take((size.width.value / (50 * s)).toInt().coerceIn(1, 9))
-    val chances = size.height >= 78.dp * s && hours.any { (it.chance ?: 0) >= 20 }
+    val context = LocalContext.current
+    val hours = f.hoursFrom(facts.now).drop(1).take((size.width.value / (50 * context.letters)).toInt().coerceIn(1, 9))
+    // The chance of rain gives way to the symbol, the symbol to the words, and those shrink if nothing else is left.
+    val words = context.line(12f) + context.line(14f)
+    val fit = (size.height.value * 0.97f / words).coerceAtMost(1f)
+    val room = size.height.value - words * fit - 2
+    val chances = room >= 26 + context.line(11f) && hours.any { (it.chance ?: 0) >= 20 }
     Row(modifier.padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         for (h in hours) Column(GlanceModifier.defaultWeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(facts.units.hour(f.at(h.time)), style = words(inks.of { onSurfaceVariant }, 12f, align = TextAlign.Center), maxLines = 1)
-            Spacer(GlanceModifier.height(2.dp))
-            Glyph(h.code, h.day, 26.dp, facts.prefs, inks)
-            Text(facts.units.temp(h.temp), style = words(inks.of { onSurface }, 14f, bold = true, align = TextAlign.Center), maxLines = 1)
+            Text(facts.units.hour(f.at(h.time)), style = words(inks.of { onSurfaceVariant }, 12f * fit, align = TextAlign.Center), maxLines = 1)
+            if (room >= 14) {
+                Spacer(GlanceModifier.height(2.dp))
+                Glyph(h.code, h.day, min(26.dp, room.dp), facts.prefs, inks)
+            }
+            Text(facts.units.temp(h.temp), style = words(inks.of { onSurface }, 14f * fit, bold = true, align = TextAlign.Center), maxLines = 1)
             if (chances) Text((h.chance ?: 0).let { if (it >= 10) "$it%" else "" }, style = words(inks.of { primary }, 11f, align = TextAlign.Center), maxLines = 1)
         }
     }

@@ -116,6 +116,25 @@ class WidgetTest {
         sheet("widget_letters", small to facts(), wide to facts(), square to facts(), large to facts())
     }
 
+    /** The lines of text that got less height than they need. */
+    private fun View.cut(): List<String> = when (this) {
+        is TextView -> if (layout == null || height < layout.height + paddingTop + paddingBottom) listOf("$text") else emptyList()
+        is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).cut() }
+        else -> emptyList()
+    }
+
+    @Test fun noLineIsCutOffInAnySize() = runTest {
+        val cut = mutableListOf<String>()
+        for (letters in listOf(1f, 1.3f, 1.6f)) {
+            RuntimeEnvironment.setFontScale(letters)
+            for (plain in listOf(true, false)) for (w in listOf(130, 180, 260, 340)) for (h in 60..420 step 15) {
+                val lines = view(DpSize(w.dp, h.dp)) { WeatherWidgetContent(facts(setup = WidgetSetup(plain = plain), warned = true)) }.cut()
+                if (lines.isNotEmpty()) cut += "$w x $h, letters $letters, ${if (plain) "plain" else "sky"}: $lines"
+            }
+        }
+        assertTrue("${cut.size} sizes:\n${cut.joinToString("\n")}", cut.isEmpty())
+    }
+
     @Test fun saysWhatIsMissing() = runTest {
         assertEquals(listOf("Tap to add a place"), view(small) { WeatherWidgetContent(facts(place = null)) }.texts())
         assertEquals(listOf("Pittsburgh: no forecast yet"), view(small) { WeatherWidgetContent(facts(known = false)) }.texts())

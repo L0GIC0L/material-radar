@@ -2,6 +2,7 @@ package com.l0gic0l.materialradar.widget
 
 import android.content.Context
 import android.os.Build
+import android.util.TypedValue
 import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -69,6 +70,9 @@ internal fun words(color: ColorProvider, size: Float, bold: Boolean = false, ali
 
 /** How large the person has set letters, for what fits. */
 internal val Context.letters get() = resources.configuration.fontScale.coerceIn(0.85f, 2f)
+
+/** How high a line with letters of [sp] is, in dp. Android leaves room above and below them, rounds both up, and lets small letters grow more than large ones. */
+internal fun Context.line(sp: Float): Float = resources.displayMetrics.let { (TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, it) * 1.33f + 1.5f) / it.density }
 
 /** The symbol of the weather. Its colors suit both light and dark, for a picture cannot change by itself. */
 @Composable
