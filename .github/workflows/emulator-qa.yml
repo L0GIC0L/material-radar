@@ -6,16 +6,21 @@ on:
 
 jobs:
   qa:
+    name: ${{ matrix.device }}, API ${{ matrix.api }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { phone: pixel_6, api: 34 }
-          - { phone: pixel_fold, api: 34 }
+          - { app: app, device: pixel_6, api: 34, image: google_apis }
+          - { app: app, device: pixel_fold, api: 34, image: google_apis }
           # The oldest Android the app runs on, which has an older Java inside and other widgets.
-          - { phone: pixel_2, api: 26 }
+          - { app: app, device: pixel_2, api: 26, image: google_apis }
+          # Watches with Wear OS 4, 5 and 6. The last one goes back in Android's newer way.
+          - { app: wear, device: wearos_small_round, api: 33, image: android-wear }
+          - { app: wear, device: wearos_large_round, api: 34, image: android-wear }
+          - { app: wear, device: wearos_large_round, api: 36, image: android-wear-signed }
     steps:
       - uses: actions/checkout@v6
 
@@ -31,7 +36,7 @@ jobs:
 
       # The build people install, which R8 has shrunk: what breaks there never shows in the debug one.
       - name: Build release APK
-        run: ./gradlew assembleRelease -PdebugSigned
+        run: ./gradlew :${{ matrix.app }}:assembleRelease -PdebugSigned
 
       # Hardware acceleration for the emulator.
       - name: Enable KVM
@@ -42,12 +47,12 @@ jobs:
 
       # The real thing gets the weather this app sends. Only the phone that goes through everything needs it.
       - uses: actions/cache@v5
-        if: matrix.phone == 'pixel_6'
+        if: matrix.device == 'pixel_6'
         with:
           path: gadgetbridge.apk
           key: gadgetbridge-257
       - name: Fetch Gadgetbridge from F-Droid
-        if: matrix.phone == 'pixel_6'
+        if: matrix.device == 'pixel_6'
         continue-on-error: true
         run: |
           file=nodomain.freeyourgadget.gadgetbridge_257.apk
@@ -60,13 +65,13 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
-          target: google_apis
+          target: ${{ matrix.image }}
           arch: x86_64
-          profile: ${{ matrix.phone }}
+          profile: ${{ matrix.device }}
           cores: 4
           ram-size: 4096M
           emulator-options: -no-window -gpu swangle -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/qa/emulator-qa.sh app/build/outputs/apk/release/app-release.apk qa-output ${{ matrix.phone }} gadgetbridge.apk
+          script: bash scripts/qa/${{ matrix.app }}-qa.sh ${{ matrix.app }}/build/outputs/apk/release/${{ matrix.app }}-release.apk qa-output ${{ matrix.device }} gadgetbridge.apk
 
       - name: Why the emulator died, if it did
         if: failure()
@@ -75,5 +80,5 @@ jobs:
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: qa-${{ matrix.phone }}
+          name: qa-${{ matrix.device }}-${{ matrix.api }}
           path: qa-output

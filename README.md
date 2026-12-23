@@ -3,7 +3,7 @@
 Weather and live radar for Android in Material You, written in Kotlin with Jetpack Compose and Material 3
 Expressive. A forecast for the next 14 days, as many places as you like, and a full radar map with storm
 warnings, lightning, wind and a loop you can wind back to any day since 2010. It lays itself out for phones,
-foldables and tablets. No ads, no accounts, no tracking, no keys.
+foldables and tablets, and there is an app for watches with Wear OS. No ads, no accounts, no tracking, no keys.
 
 <p align="center">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="32%" alt="A drizzly night in Baton Rouge: 69 degrees under a dark sky, a tornado watch and the rain of the next hours">
@@ -20,7 +20,8 @@ foldables and tablets. No ads, no accounts, no tracking, no keys.
   <img src="fastlane/metadata/android/en-US/images/sevenInchScreenshots/2.jpg" width="36.8%" alt="A half-folded phone standing like a laptop, with the map above the hinge and its tools below it">
 </p>
 
-**[Download the APK](https://github.com/L0GIC0L/material-radar/releases/latest)** (Android 8.0 or later)
+**[Download the APKs](https://github.com/L0GIC0L/material-radar/releases/latest)**: `material-radar.apk` for Android 8.0
+or later, `material-radar-wear.apk` for watches with Wear OS 3 or later
 
 > Material Radar is no replacement for the emergency alerts of your phone. Its warnings can come late, or not at all.
 
@@ -51,7 +52,21 @@ foldables and tablets. No ads, no accounts, no tracking, no keys.
 - Updates every 15 minutes to 6 hours, on any connection or on Wi-Fi only.
 - Notifications for weather warnings, for rain about to start and with the day in two sentences, each switched on by itself. Quiet hours let only extreme warnings ring.
 - Two widgets for the home screen in any size: the forecast under its sky, and the radar playing the last hour.
-- The weather on your watch or band, through [Gadgetbridge](https://gadgetbridge.org/): now, 72 hours and two weeks for all your places, after every update.
+
+## On your watch
+
+The app for Wear OS works by itself: it needs neither the phone nor Google's services.
+
+- The weather under the same living sky, a page for each place: the rain of the next two hours, 48 hours, two weeks, warnings and details.
+- The radar out to the round edge, with its loop along the rim. A finger moves the map, the crown zooms, and holding a point asks what is there.
+- Three tiles: the weather, the next days, and the radar.
+- Four complications for the watch face: temperature, rain, UV index and wind.
+
+There is no store for it yet, so it goes onto the watch [through adb](https://developer.android.com/training/wearables/get-started/debug-wifi):
+`adb install material-radar-wear.apk`.
+
+Other watches and bands get the weather from the phone app through [Gadgetbridge](https://gadgetbridge.org/): now, 72 hours and two
+weeks for all your places, after every update.
 
 ## Look and feel
 
@@ -64,8 +79,9 @@ hinge and its tools lie below it; held like a book, each half has a page of its 
 
 ## Privacy
 
-The app asks the services below for weather and map pictures, and nobody else for anything. They see the place,
-rounded to about a kilometer, and the part of the map on the screen. Everything else stays on the phone, unless you have the weather sent to a watch.
+Both apps ask the services below for weather and map pictures, and nobody else for anything. The services see the place,
+rounded to about a kilometer, and the part of the map on the screen. Everything else stays where it is, unless you have
+the phone send the weather to Gadgetbridge.
 
 ## Where the weather comes from
 
@@ -90,10 +106,13 @@ JDK 21 and the Android SDK (platform 37) are all it takes; there are no keys to 
 ./gradlew assembleRelease -PdebugSigned
 ```
 
-The second line leaves an APK that can be installed right away in `app/build/outputs/apk/release/`. Without
-`-PdebugSigned` it is left unsigned, for whoever publishes it. Two workflows run on every pull request: one tests and
-builds, the other drives the app on the emulators of a phone, a foldable and an old phone with Android 8
-(`scripts/qa/emulator-qa.sh`), sends the weather to the real Gadgetbridge, and keeps the screenshots.
+The second line leaves APKs that can be installed right away in `app/build/outputs/apk/release/` and
+`wear/build/outputs/apk/release/`. Without `-PdebugSigned` they are left unsigned, for whoever publishes them. What both
+apps need is in `shared`.
+
+Two workflows run on every pull request. One tests and builds. The other drives the apps on emulators (`scripts/qa`): a
+phone, a foldable, an old phone with Android 8, and watches with Wear OS 4, 5 and 6. It sends the weather to the real
+Gadgetbridge, and keeps the screenshots.
 
 ## License
 

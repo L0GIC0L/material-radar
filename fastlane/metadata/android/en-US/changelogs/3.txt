@@ -1,3 +1,3 @@
 The weather on your watch:
-- Sends the weather of your places to Gadgetbridge after every update, for the watches and bands it looks after: now, the next 72 hours, two weeks, sun and moon, and the air.
-- Switch it on in the settings, under "Updates and alerts". "Send now" does so at once.
+- Sends the weather of your places to Gadgetbridge after every update, for the watches and bands it looks after. Switch it on in the settings, under "Updates and alerts".
+- For watches with Wear OS there is an app of its own now, with the radar, tiles and complications. It needs no phone, and is on GitHub beside this one.

@@ -33,13 +33,17 @@ jobs:
       - name: Unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug -Proborazzi.test.record=true
 
-      - name: Build APK
-        run: ./gradlew assembleRelease -PdebugSigned
+      - name: Build the APKs
+        run: |
+          ./gradlew assembleRelease -PdebugSigned
+          mkdir apk
+          cp app/build/outputs/apk/release/app-release.apk apk/material-radar.apk
+          cp wear/build/outputs/apk/release/wear-release.apk apk/material-radar-wear.apk
 
       - uses: actions/upload-artifact@v6
         with:
           name: material-radar-apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: apk
 
       # What the screen tests saw, and why a test failed.
       - uses: actions/upload-artifact@v6
