@@ -100,16 +100,13 @@ internal fun Hero(
             Modifier.fillMaxWidth().heightIn(min = high).graphicsLayer { translationY = gone() * 0.2f; alpha = (1 - gone() / (size.height * 0.62f)).coerceIn(0f, 1f) }
                 .padding(start = 24.dp, end = 24.dp, top = room + if (low) 10.dp else 16.dp, bottom = minOf(high * 0.21f, LAND) + 6.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (place.isHere) Icon(Icons.Rounded.NearMe, "Your location", Modifier.padding(end = 6.dp).size(18.dp), tint = Color.White)
-                        Text(place.name, style = type.titleLarge.lifted(), fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                    }
-                    if (!low && place.region.isNotEmpty()) Text(place.region, style = type.bodyMedium.lifted(), color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                if (pages > 1) Dots(pages, page, Modifier.padding(start = 12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (place.isHere) Icon(Icons.Rounded.NearMe, "Your location", Modifier.padding(end = 6.dp).size(18.dp), tint = Color.White)
+                Text(place.name, style = type.titleLarge.lifted(), fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
             }
+            if (!low && place.region.isNotEmpty()) Text(place.region, style = type.bodyMedium.lifted(), color = Color.White.copy(alpha = 0.92f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // On the left like all words, for the sun and the moon pass on the right.
+            if (pages > 1) Dots(pages, page, Modifier.padding(top = if (low) 4.dp else 9.dp))
             Spacer(Modifier.weight(1f))
             if (f == null || at == null) {
                 if (status.loading || status.problem == null) LoadingIndicator(Modifier.size(56.dp), color = Color.White)

@@ -137,6 +137,12 @@ class WeatherScreenTest {
         shot("day")
     }
 
+    @Test fun theDotsOfThePlacesKeepOutOfTheWayOfTheMoon() {
+        show().ready()
+        val dots = compose.onNodeWithContentDescription("Place 1 of 2", useUnmergedTree = true).getBoundsInRoot()
+        assertTrue("the sun and the moon pass on the right, and the dots reach to ${dots.right} of 411", dots.right < 240.dp)
+    }
+
     @Test fun theNextPlaceIsASwipeAway() {
         val app = show()
         app.ready()
