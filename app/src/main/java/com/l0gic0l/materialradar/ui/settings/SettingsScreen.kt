@@ -65,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.data.Words
@@ -290,10 +291,14 @@ private fun SettingsFrame(app: AppModel, messages: SnackbarHostState, content: @
             if (notice == null) app.say("There is no forecast to tell yet") else Notifier(context).show(notice, state.prefs, now)
         },
         sounds = { runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+        send = { scope.launch { app.gadgets.send(force = true).let { to -> messages.tell(if (to.isEmpty()) "There is no weather to send yet" else "Sent to ${to.joinToString(" and ") { it.name }}") } } },
         widget = { radar -> if (!Widgets.offer(context, radar)) scope.launch { messages.tell("Hold an empty spot on your home screen and pick “Widgets”") } },
     )
+    // Someone may come back from installing one.
+    var gadgets by remember { mutableStateOf(app.gadgets.apps()) }
+    LifecycleResumeEffect(app) { gadgets = app.gadgets.apps(); onPauseOrDispose { } }
     val last = reports.values.mapNotNull { it.forecast?.fetchedAt }.maxOrNull()
-    content(settingsPages(state.prefs, actions, units, version, if (last == null) "Not yet" else Words.age(Instant.ofEpochSecond(last), now)))
+    content(settingsPages(state.prefs, actions, units, version, if (last == null) "Not yet" else Words.age(Instant.ofEpochSecond(last), now), gadgets))
 
     picking?.let { t -> TimeDialog(t.title, t.of(state.prefs), units.h24, onClose = { picking = null }) { m -> app.prefs { t.set(this, m) }; picking = null } }
     if (asking) AlertDialog(

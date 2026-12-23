@@ -1,5 +1,10 @@
 package com.l0gic0l.materialradar.ui
 
+import android.app.Application
+import android.content.ComponentName
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.os.Looper
 import androidx.compose.foundation.Canvas
@@ -21,6 +26,7 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.test.core.app.ApplicationProvider
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.Locator
@@ -43,6 +49,8 @@ import com.l0gic0l.materialradar.ui.adaptive.LocalFold
 import com.l0gic0l.materialradar.ui.adaptive.LocalRoom
 import com.l0gic0l.materialradar.ui.adaptive.roomFor
 import com.l0gic0l.materialradar.ui.theme.RadarTheme
+import com.l0gic0l.materialradar.work.GadgetWeather
+import com.l0gic0l.materialradar.work.Gadgets
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.Duration
@@ -220,6 +228,17 @@ val home = Place("5206379", "Pittsburgh", "Pennsylvania", LatLon(40.44, -80.0), 
 val away = Place("5128581", "New York", "New York", LatLon(40.71, -74.0), "US", "America/New_York")
 val far = Place("2988507", "Paris", "Île-de-France", LatLon(48.85, 2.35), "FR", "Europe/Paris")
 
+const val GADGETBRIDGE = "nodomain.freeyourgadget.gadgetbridge"
+
+/** Puts an app on the phone that waits for broadcasts of [action]. */
+fun pretendApp(id: String, name: String, action: String = GadgetWeather.ACTION) {
+    val phone = shadowOf(ApplicationProvider.getApplicationContext<Application>().packageManager)
+    phone.installPackage(PackageInfo().apply { packageName = id; applicationInfo = ApplicationInfo().apply { packageName = id; nonLocalizedLabel = name } })
+    val receiver = ComponentName(id, "$id.Receiver")
+    phone.addReceiverIfNotPresent(receiver)
+    phone.addIntentFilterForReceiver(receiver, IntentFilter(action))
+}
+
 /** The whole app on recorded data, at the time of the recordings. */
 fun modelOf(folder: File, prefs: UiPrefs = UiPrefs(dynamicColor = false), web: Web? = null, places: List<Place> = listOf(home, away, far), at: Instant = Fixtures.recorded, clock: () -> Instant = { at }): AppModel {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -228,7 +247,8 @@ fun modelOf(folder: File, prefs: UiPrefs = UiPrefs(dynamicColor = false), web: W
     weather.setPrefs { prefs }
     places.forEach(weather::addPlace)
     places.firstOrNull()?.let { weather.select(it.id) }
-    return AppModel(source, weather, StandInLocator(), scope, Dispatchers.Main.immediate, clock, Fixtures.zone)
+    val gadgets = Gadgets(ApplicationProvider.getApplicationContext(), weather, Dispatchers.Main.immediate, clock)
+    return AppModel(source, weather, StandInLocator(), gadgets, scope, Dispatchers.Main.immediate, clock, Fixtures.zone)
 }
 
 /**

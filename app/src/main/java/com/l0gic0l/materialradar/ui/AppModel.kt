@@ -14,6 +14,7 @@ import com.l0gic0l.materialradar.data.Weather
 import com.l0gic0l.materialradar.data.Web
 import com.l0gic0l.materialradar.radar.RadarEngine
 import com.l0gic0l.materialradar.radar.RadarModel
+import com.l0gic0l.materialradar.work.Gadgets
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -30,6 +31,8 @@ class AppModel(
     private val web: Web,
     val weather: Weather,
     private val locator: Locator,
+    /** Who takes the weather for a watch or band. */
+    val gadgets: Gadgets,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val compute: CoroutineDispatcher = Dispatchers.Default,
     val clock: () -> Instant = Instant::now,

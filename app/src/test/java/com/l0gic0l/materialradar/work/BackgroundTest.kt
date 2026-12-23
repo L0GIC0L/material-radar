@@ -19,16 +19,19 @@ import com.l0gic0l.materialradar.data.Place
 import com.l0gic0l.materialradar.data.Store
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.data.Weather
+import com.l0gic0l.materialradar.ui.GADGETBRIDGE
 import com.l0gic0l.materialradar.ui.Opening
 import com.l0gic0l.materialradar.ui.StandInLocator
 import com.l0gic0l.materialradar.ui.away
 import com.l0gic0l.materialradar.ui.home
+import com.l0gic0l.materialradar.ui.pretendApp
 import java.io.IOException
 import java.time.Duration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -63,7 +66,8 @@ class BackgroundTest {
         val weather = Weather(web, store, backgroundScope, StandardTestDispatcher(testScheduler)) { time }
         places.forEach(weather::addPlace)
         if (prefs != null) weather.setPrefs { prefs }
-        val well = Background(context, weather, locator, store, StandardTestDispatcher(testScheduler)) { time.atZone(Fixtures.zone) }.update()
+        val gadgets = Gadgets(context, weather, StandardTestDispatcher(testScheduler)) { time }
+        val well = Background(context, weather, locator, store, gadgets, StandardTestDispatcher(testScheduler)) { time.atZone(Fixtures.zone) }.update()
         weather.flush()
         return weather to well
     }
@@ -125,6 +129,18 @@ class BackgroundTest {
         assertEquals(0, locator.asked)
         follow(on = true, allowed = true); wake(places = emptyList())
         assertEquals(1, locator.asked)
+    }
+
+    @Test fun theWatchGetsTheNewWeather() = runTest {
+        pretendApp(GADGETBRIDGE, "Gadgetbridge")
+        fun sent() = shadowOf(context).broadcastIntents.filter { it.`package` == GADGETBRIDGE }
+        wake()
+        assertEquals("Nobody asked for it", 0, sent().size)
+        time += Duration.ofMinutes(30)
+        val (weather) = wake(UiPrefs(gadgets = setOf(GADGETBRIDGE)))
+        // The weather that has just been loaded, not that of the time before.
+        assertEquals(time.epochSecond, weather.reports.value[home.id]?.forecast?.fetchedAt)
+        assertEquals("Pittsburgh", JSONObject(sent().single().getStringExtra("WeatherJson")!!).getString("location"))
     }
 
     @Test fun saysWhenItIsWorthAnotherTry() = runTest {

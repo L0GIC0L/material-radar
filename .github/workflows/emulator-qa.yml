@@ -40,6 +40,21 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # The real thing gets the weather this app sends. Only the phone that goes through everything needs it.
+      - uses: actions/cache@v5
+        if: matrix.phone == 'pixel_6'
+        with:
+          path: gadgetbridge.apk
+          key: gadgetbridge-257
+      - name: Fetch Gadgetbridge from F-Droid
+        if: matrix.phone == 'pixel_6'
+        continue-on-error: true
+        run: |
+          file=nodomain.freeyourgadget.gadgetbridge_257.apk
+          # Older versions move from the one to the other.
+          [ -s gadgetbridge.apk ] || for where in repo archive; do curl -fsSL --retry 3 -o gadgetbridge.apk "https://f-droid.org/$where/$file" && break; done
+          echo "fcb90b51b41bd8ba6547b65a347da9ca0f2db1288b385210783e916e9fd7761d  gadgetbridge.apk" | sha256sum -c || { rm -f gadgetbridge.apk; exit 1; }
+
       # Its other software graphics, swiftshader_indirect, draw no names on the map and crash after a minute or two.
       - name: Drive the app with adb
         uses: reactivecircus/android-emulator-runner@v2
@@ -51,7 +66,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-options: -no-window -gpu swangle -noaudio -no-boot-anim -camera-back none
-          script: bash scripts/qa/emulator-qa.sh app/build/outputs/apk/release/app-release.apk qa-output ${{ matrix.phone }}
+          script: bash scripts/qa/emulator-qa.sh app/build/outputs/apk/release/app-release.apk qa-output ${{ matrix.phone }} gadgetbridge.apk
 
       - name: Why the emulator died, if it did
         if: failure()

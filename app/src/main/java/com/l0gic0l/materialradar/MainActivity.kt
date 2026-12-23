@@ -19,7 +19,7 @@ import com.l0gic0l.materialradar.ui.Shell
 import com.l0gic0l.materialradar.ui.motion.AnimationSpeed
 
 class MainActivity : ComponentActivity() {
-    private val model by viewModels<AppModel> { viewModelFactory { initializer { RadarApp.of(this@MainActivity).run { AppModel(web, weather, locator) } } } }
+    private val model by viewModels<AppModel> { viewModelFactory { initializer { RadarApp.of(this@MainActivity).run { AppModel(web, weather, locator, gadgets) } } } }
     private val opening = mutableStateOf<Opening?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {

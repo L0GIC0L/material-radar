@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -66,6 +67,7 @@ import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
@@ -120,6 +122,7 @@ import com.l0gic0l.materialradar.ui.radar.MapStyleChoice
 import com.l0gic0l.materialradar.ui.radar.OverlayChoice
 import com.l0gic0l.materialradar.ui.radar.PaletteChoice
 import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.work.GadgetApp
 
 /** One setting. The search looks through [title] and [words]. */
 internal class SettingRow(val title: String, val words: String, val content: @Composable () -> Unit)
@@ -164,6 +167,8 @@ internal class SettingsActions(
     val sounds: () -> Unit = {},
     /** Puts a widget on the home screen: the radar, or else the forecast. */
     val widget: (radar: Boolean) -> Unit = {},
+    /** Sends the weather to the watch without waiting for the next update. */
+    val send: () -> Unit = {},
 )
 
 private class Rows(private val act: SettingsActions) {
@@ -198,8 +203,8 @@ internal fun clockWords(minutes: Int, units: Units): String = units.time(java.ti
 
 private val REFRESH = listOf(0 to "Off", 15 to "15 min", 30 to "30 min", 60 to "1 h", 180 to "3 h", 360 to "6 h")
 
-/** Every page with the current values, built again whenever one of them changes. [updated] says when the weather last came in. */
-internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, version: String, updated: String = "Not yet"): List<SettingPage> {
+/** Every page with the current values, built again whenever one of them changes. [updated] says when the weather last came in, and [gadgets] are the apps on the phone that take it for a watch or band. */
+internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, version: String, updated: String = "Not yet", gadgets: List<GadgetApp> = emptyList()): List<SettingPage> {
     val r = p.radar
     fun group(title: String? = null, build: Rows.() -> Unit) = SettingGroup(title, Rows(act).apply(build).list)
     fun radar(change: RadarPrefs.() -> RadarPrefs) = act.change { copy(radar = radar.change()) }
@@ -318,7 +323,7 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, versi
             ),
         ),
         SettingPage(
-            "updates", "Updates and alerts", "In the background, on the home screen, and what may ring", Icons.Rounded.NotificationsActive, -140f,
+            "updates", "Updates and alerts", "In the background, on the home screen and on your watch, and what may ring", Icons.Rounded.NotificationsActive, -140f,
             groups = listOf(
                 group("In the background") {
                     choice("Update every", Icons.Rounded.Sync, REFRESH.map { it.first }, p.refreshMinutes, { m -> REFRESH.first { it.first == m }.second }, "The forecast. Android may put it off to save the battery.") { copy(refreshMinutes = it) }
@@ -333,6 +338,11 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, versi
                 group("On the home screen") {
                     action("Forecast widget", "The weather now, and as many hours and days as fit", Icons.Rounded.Widgets) { act.widget(false) }
                     action("Radar widget", "The last hour of radar around a place", Icons.Rounded.Radar) { act.widget(true) }
+                },
+                group("On your watch or band") {
+                    for (g in gadgets) switch("Send to ${g.name}", "Your places and their weather after every update, for the watch or band it looks after", Icons.Rounded.Watch, g.id in p.gadgets) { copy(gadgets = if (it) this.gadgets + g.id else this.gadgets - g.id) }
+                    if (gadgets.any { it.id in p.gadgets }) action("Send now", "Most watches show the first of your places", Icons.AutoMirrored.Rounded.Send, act.send)
+                    if (gadgets.isEmpty()) action("Gadgetbridge", "Not on this phone. That free app looks after watches and bands of many makers, and can show them the weather from here.", Icons.Rounded.Watch) { act.browse("https://gadgetbridge.org") }
                 },
                 group("Notifications") {
                     choice(
@@ -370,7 +380,7 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, versi
             listOf(
                 group {
                     info("Material Radar $version", "Weather and radar without ads, accounts or tracking.", Icons.Rounded.Radar)
-                    info("Privacy", "The app asks the services below for weather and map pictures, and nobody else for anything. They see the place, rounded to about a kilometer, and the part of the map on the screen. Everything else stays on the phone, and in its backup if it has one.", Icons.Rounded.Lock)
+                    info("Privacy", "The app asks the services below for weather and map pictures, and nobody else for anything. They see the place, rounded to about a kilometer, and the part of the map on the screen. Everything else stays on the phone, unless you have the weather sent to a watch, and in its backup if it has one.", Icons.Rounded.Lock)
                     action("Source code", "github.com/L0GIC0L/material-radar, under the GNU General Public License 3", Icons.Rounded.Code) { act.browse("https://github.com/L0GIC0L/material-radar") }
                 },
                 group("Weather and maps") { for (s in SOURCES) action(s.name, s.gives, Icons.Rounded.Public) { act.browse(s.url) } },

@@ -24,6 +24,7 @@ Material Radar shows the weather of the next 14 days for as many places as you l
 <li>Updates every 15 minutes to 6 hours, on Wi-Fi only if you like.</li>
 <li>Notifications for warnings, for rain about to start and for the day ahead, with quiet hours.</li>
 <li>Widgets for the forecast and for the radar, which plays the last hour.</li>
+<li>The weather on your watch or band, through Gadgetbridge.</li>
 </ul>
 
 <b>Your own look</b>

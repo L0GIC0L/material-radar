@@ -42,9 +42,11 @@ import com.l0gic0l.materialradar.data.Corners
 import com.l0gic0l.materialradar.data.LookPreset
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.ui.AppModel
+import com.l0gic0l.materialradar.ui.GADGETBRIDGE
 import com.l0gic0l.materialradar.ui.Stage
 import com.l0gic0l.materialradar.ui.home
 import com.l0gic0l.materialradar.ui.modelOf
+import com.l0gic0l.materialradar.ui.pretendApp
 import com.l0gic0l.materialradar.ui.until
 import com.l0gic0l.materialradar.ui.theme.ThemeMode
 import com.l0gic0l.materialradar.widget.RadarWidgetReceiver
@@ -216,6 +218,39 @@ class SettingsScreenTest {
         assertEquals(0 to 1, count(WeatherWidgetReceiver::class.java) to count(RadarWidgetReceiver::class.java))
         tap("Forecast widget")
         assertEquals(1 to 1, count(WeatherWidgetReceiver::class.java) to count(RadarWidgetReceiver::class.java))
+    }
+
+    @Test fun withoutGadgetbridgeThereIsNothingToSwitchOn() {
+        show(first = "updates")
+        compose.onNodeWithText("Gadgetbridge").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Send to Gadgetbridge").assertDoesNotExist()
+        compose.onNodeWithText("Send now").assertDoesNotExist()
+        shot("watch_none")
+    }
+
+    @Test fun theWeatherGoesToTheWatchOnceItIsSwitchedOn() {
+        fun sent() = shadowOf(ApplicationProvider.getApplicationContext<Application>()).broadcastIntents.map { it.`package` }
+        pretendApp(GADGETBRIDGE, "Gadgetbridge")
+        pretendApp("com.espruino.gadgetbridge.banglejs", "Bangle.js Gadgetbridge")
+        show(first = "updates")
+        compose.onNodeWithText("Send now").assertDoesNotExist()
+        tap("Send to Gadgetbridge")
+        assertEquals("Only to the one that was switched on", setOf(GADGETBRIDGE), prefs.gadgets)
+        tap("Send now")
+        assertEquals("nothing is known yet", emptyList<String?>(), sent())
+        compose.onNodeWithText("There is no weather to send yet").assertIsDisplayed()
+        messageGone()
+        app.refresh()
+        compose.until { app.weather.reports.value[home.id]?.forecast != null }
+        tap("Send now")
+        compose.onNodeWithText("Sent to Gadgetbridge").assertIsDisplayed()
+        assertEquals(listOf<String?>(GADGETBRIDGE), sent())
+        messageGone()
+        compose.onNodeWithText("Send now").performScrollTo()
+        shot("watch")
+        tap("Send to Gadgetbridge")
+        assertEquals(emptySet<String>(), prefs.gadgets)
+        compose.onNodeWithText("Send now").assertDoesNotExist()
     }
 
     @Test fun theBriefingTimeIsPickedFromAClock() {

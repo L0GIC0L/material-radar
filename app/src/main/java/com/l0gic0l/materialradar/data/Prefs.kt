@@ -107,6 +107,8 @@ data class UiPrefs(
     val quiet: Boolean = true,
     val quietFrom: Int = 22 * 60,
     val quietTo: Int = 7 * 60,
+    /** The apps that get the weather for a watch or band, by their package names. */
+    val gadgets: Set<String> = emptySet(),
 
     val radar: RadarPrefs = RadarPrefs(),
 ) {

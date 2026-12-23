@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Drives Material Radar on a running emulator with adb, on real weather: finds places, reads the forecast,
 # works the radar, sends a notification, puts both widgets on the home screen, and folds the phone if it folds.
-# Usage: emulator-qa.sh <apk> <output dir> <phone>. A pixel_6 goes through everything, a pixel_fold is folded, and a
-# pixel_2 with an old Android opens every page. Exits 1 if any step failed, or the app crashed or hung.
+# Usage: emulator-qa.sh <apk> <output dir> <phone> [gadgetbridge.apk]. A pixel_6 goes through everything, a pixel_fold
+# is folded, and a pixel_2 with an old Android opens every page. With the APK of Gadgetbridge, the pixel_6 sends it the
+# weather too. Exits 1 if any step failed, or the app crashed or hung.
 set -u
 APK=$1
 OUT=$2
 PHONE=${3:-pixel_6}
+WATCH=${4:-}
 PKG=io.github.l0gic0l.materialradar
 CODE=com.l0gic0l.materialradar
+GB=nodomain.freeyourgadget.gadgetbridge
 HERE=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$OUT"
 FAILS=0
@@ -294,12 +297,28 @@ else
   adb shell input swipe $((W * 9 / 10)) $((H / 2)) $((W / 10)) $((H / 2)) 250; sleep 3
   picture 41-home-changed-next
 
+  # ---- A watch, through Gadgetbridge -------------------------------------------------------------------------
+  if [ -s "$WATCH" ]; then
+    adb install -r -g "$WATCH" | tail -n 1 | grep -q Success || fail "Gadgetbridge could not be installed"
+    # Android delivers nothing to an app that was never opened.
+    adb shell am start -W -n "$GB/.activities.ControlCenterv2" >/dev/null; sleep 6; picture 42-gadgetbridge
+    open_at weather
+    settings
+    tap "Updates and alerts"
+    scroll_to "Send to Gadgetbridge"
+    tap "Send to Gadgetbridge"
+    scroll_to "Send now"
+    tap "Send now" && expect "Sent to Gadgetbridge" && shot 43-sent-to-watch
+  else
+    log "without Gadgetbridge: sending it the weather was left out"
+  fi
+
   # ---- Another look, and a second start ----------------------------------------------------------------------
   open_at weather
   settings
-  tap "Look" && tap "Sunrise" && shot 42-look
+  tap "Look" && tap "Sunrise" && shot 44-look
   adb shell cmd uimode night yes; sleep 2
-  open_at weather; sleep 2; shot 43-weather-dark
+  open_at weather; sleep 2; shot 45-weather-dark
   adb shell cmd uimode night no
 fi
 
@@ -322,5 +341,17 @@ if grep -q "$PKG" "$OUT/crash.txt"; then fail "crash in the crash buffer"; fi
 if grep -q "ANR in $PKG" "$OUT/logcat.txt"; then fail "the app stopped responding"; fi
 if grep -q "Error in Glance App Widget" "$OUT/logcat.txt"; then fail "a widget could not be shown"; fi
 adb shell dumpsys gfxinfo "$PKG" | head -n 40 >"$OUT/gfxinfo.txt"
+
+# What Gadgetbridge made of the weather is in its cache, which only root may read.
+if [ -s "$WATCH" ]; then
+  adb root >/dev/null; sleep 3; adb wait-for-device
+  adb exec-out cat "/data/data/$GB/cache/weatherCache.bin" >"$OUT/gadgetbridge.json"
+  python3 "$HERE/gadget.py" "$OUT/gadgetbridge.json" "Baton Rouge" "Pittsburgh home" | tee -a "$OUT/steps.txt"
+  [ "${PIPESTATUS[0]}" -eq 0 ] || fail "Gadgetbridge did not get the weather right"
+  # Its own page about it, for the eye.
+  adb shell am start -n "$GB/.activities.debug.DebugActivityV2" >/dev/null 2>&1; sleep 3
+  for step in "Weather" "Baton Rouge" "Show details"; do dump; xy=$(find_node "$step") && adb shell input tap $xy && sleep 2; done
+  picture 60-gadgetbridge-weather
+fi
 log "$FAILS failure(s)"
 [ "$FAILS" -eq 0 ]

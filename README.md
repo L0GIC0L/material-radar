@@ -51,6 +51,7 @@ foldables and tablets. No ads, no accounts, no tracking, no keys.
 - Updates every 15 minutes to 6 hours, on any connection or on Wi-Fi only.
 - Notifications for weather warnings, for rain about to start and with the day in two sentences, each switched on by itself. Quiet hours let only extreme warnings ring.
 - Two widgets for the home screen in any size: the forecast under its sky, and the radar playing the last hour.
+- The weather on your watch or band, through [Gadgetbridge](https://gadgetbridge.org/): now, 72 hours and two weeks for all your places, after every update.
 
 ## Look and feel
 
@@ -64,7 +65,7 @@ hinge and its tools lie below it; held like a book, each half has a page of its 
 ## Privacy
 
 The app asks the services below for weather and map pictures, and nobody else for anything. They see the place,
-rounded to about a kilometer, and the part of the map on the screen. Everything else stays on the phone.
+rounded to about a kilometer, and the part of the map on the screen. Everything else stays on the phone, unless you have the weather sent to a watch.
 
 ## Where the weather comes from
 
@@ -92,7 +93,7 @@ JDK 21 and the Android SDK (platform 37) are all it takes; there are no keys to 
 The second line leaves an APK that can be installed right away in `app/build/outputs/apk/release/`. Without
 `-PdebugSigned` it is left unsigned, for whoever publishes it. Two workflows run on every pull request: one tests and
 builds, the other drives the app on the emulators of a phone, a foldable and an old phone with Android 8
-(`scripts/qa/emulator-qa.sh`) and keeps the screenshots.
+(`scripts/qa/emulator-qa.sh`), sends the weather to the real Gadgetbridge, and keeps the screenshots.
 
 ## License
 

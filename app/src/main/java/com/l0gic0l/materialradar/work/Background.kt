@@ -26,12 +26,13 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** What happens while nobody is looking: the weather is brought up to date, what was asked for is told, and the widgets show it. */
+/** What happens while nobody is looking: the weather is brought up to date, what was asked for is told, and the widgets and the watch get it. */
 class Background(
     private val context: Context,
     private val weather: Weather,
     private val locator: Locator,
     private val store: Store,
+    private val gadgets: Gadgets,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> ZonedDateTime = ZonedDateTime::now,
 ) {
@@ -45,6 +46,7 @@ class Background(
         // A little less than was set, for the phone is never on the dot.
         weather.refreshAll(every = (if (prefs.refreshMinutes > 0) prefs.refreshMinutes else 60) * 60 - 5 * 60)
         tell()
+        gadgets.send()
         Widgets.refresh(context)
         return weather.status.value.values.none { it.problem != null }
     }
