@@ -52,9 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.l0gic0l.materialradar.core.Condition
-import com.l0gic0l.materialradar.data.Alert
 import com.l0gic0l.materialradar.data.Forecast
-import com.l0gic0l.materialradar.data.Severity
 import com.l0gic0l.materialradar.radar.LoopState
 import com.l0gic0l.materialradar.radar.Mark
 import com.l0gic0l.materialradar.radar.Marks
@@ -67,8 +65,10 @@ import com.l0gic0l.materialradar.ui.expressive.ShapeBadge
 import com.l0gic0l.materialradar.ui.expressive.stackShape
 import com.l0gic0l.materialradar.ui.theme.LocalUnits
 import com.l0gic0l.materialradar.ui.theme.corner
+import com.l0gic0l.materialradar.ui.weather.AlertCard
 import com.l0gic0l.materialradar.ui.weather.WeatherIcon
 import java.time.Instant
+import java.time.ZoneId
 
 /** What is at the point that was touched: the echo, what lies over it, and the weather there. */
 @Composable
@@ -105,7 +105,7 @@ internal fun TapContent(
         var i = 0
         for (m in tapped.marks) MarkCard(m, stackShape(i++, cards), read)
         // The county-wide ones are not drawn as shapes, so they come from the weather service itself.
-        for (a in tapped.alerts.orEmpty().filter { a -> tapped.marks.none { it.title == a.event } }) AlertRow(a, stackShape(i++, cards))
+        for (a in tapped.alerts.orEmpty().filter { a -> tapped.marks.none { it.title == a.event } }) AlertCard(a, now, tapped.forecast?.zoneId ?: ZoneId.systemDefault(), stackShape(i++, cards))
     }
     Ahead(tapped.forecast, tapped.loading, now, Modifier.padding(top = 10.dp))
     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,25 +163,6 @@ private fun MarkCard(m: Mark, shape: Shape, read: suspend (String) -> String?) {
                     else -> LoadingIndicator(Modifier.size(40.dp))
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun AlertRow(a: Alert, shape: Shape) {
-    val scheme = MaterialTheme.colorScheme
-    var open by remember(a.id) { mutableStateOf(false) }
-    val bad = a.severity <= Severity.SEVERE
-    Surface(onClick = { open = !open }, shape = shape, color = if (bad) scheme.errorContainer else scheme.surfaceContainerHigh, contentColor = if (bad) scheme.onErrorContainer else scheme.onSurface, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Warning, null, Modifier.size(24.dp))
-                Column(Modifier.padding(start = 14.dp)) {
-                    Text(a.event, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(a.headline, style = MaterialTheme.typography.bodyMedium)
-                }
-            }
-            AnimatedVisibility(open) { Text(listOf(a.text, a.instruction).filter { it.isNotBlank() }.joinToString("\n\n"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp)) }
         }
     }
 }

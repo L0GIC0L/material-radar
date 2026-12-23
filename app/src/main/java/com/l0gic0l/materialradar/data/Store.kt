@@ -36,6 +36,8 @@ data class Report(
     val alerts: List<Alert> = emptyList(),
     /** When the warnings were last asked for; 0 where nobody issues any we can read. */
     val alertsAt: Long = 0,
+    /** Which model [forecast] came from. */
+    val model: ForecastModel = ForecastModel.BEST,
 )
 
 /** The files: what was set up, and the last weather of each place. */

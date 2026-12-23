@@ -124,6 +124,7 @@ class StormWeb(private val now: () -> Long) : Web {
             "nexrad_attr" in url -> "overlays/cells.json"
             "air-quality" in url -> "weather/air.json"
             "geocoding" in url -> "weather/places.json"
+            "&models=ecmwf_ifs025,gfs" in url -> return MODELS.encodeToByteArray()
             "v1/forecast" in url -> "weather/forecast.json"
             "alerts/active" in url -> "weather/alerts.json"
             else -> null
@@ -189,6 +190,19 @@ class StormWeb(private val now: () -> Long) : Web {
     }
 }
 
+/** Four models that part ways after a few days. */
+private val MODELS: String = run {
+    val names = listOf("ecmwf_ifs025", "gfs_seamless", "icon_seamless", "gem_seamless")
+    val highs = listOf(14.0, 16.1, 1.2, 0.4, 3.0, 5.1, 7.7, 4.0, 2.2, 1.0)
+    fun list(of: (Int) -> Double?) = (0..9).joinToString(",", "[", "]") { of(it)?.let { v -> "%.1f".format(java.util.Locale.US, v) } ?: "null" }
+    val series = names.flatMapIndexed { m, n ->
+        fun off(i: Int) = (m - 1.5) * (0.4 + 0.12 * i * i) * (if (i % 2 == 0) 1 else -1)
+        val last = if (m == 2) 6 else 9
+        listOf("\"temperature_2m_max_$n\":" + list { if (it > last) null else highs[it] + off(it) }, "\"temperature_2m_min_$n\":" + list { if (it > last) null else highs[it] - 7 + off(it) }, "\"precipitation_sum_$n\":" + list { if (it > last) null else maxOf(0.0, 4 * sin(it * 1.3) + m * 0.8) })
+    }
+    """{"daily":{"time":[${(0..9).joinToString(",") { "${1797915600L + it * 86400}" }}],${series.joinToString(",")}}}"""
+}
+
 /** A phone that is where the recordings were made. */
 class StandInLocator(var at: LatLon? = LatLon(40.4406, -79.9959)) : Locator {
     override var allowed = true
@@ -220,9 +234,10 @@ fun ComposeTestRule.until(seconds: Int = 15, condition: () -> Boolean) {
     val end = System.nanoTime() + seconds * 1_000_000_000L
     while (!condition()) {
         check(System.nanoTime() < end) { "Still not so after $seconds s" }
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
+        // Letting the screen settle takes far longer than the app's own work, so that gets several turns in between.
+        repeat(10) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
+        mainClock.advanceTimeBy(160)
         waitForIdle()
-        Thread.sleep(2)
     }
     waitForIdle()
 }

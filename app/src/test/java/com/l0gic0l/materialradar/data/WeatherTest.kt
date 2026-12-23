@@ -109,6 +109,22 @@ class WeatherTest {
         assertFalse(weather.status.value.getValue("om1").loading)
     }
 
+    @Test fun anotherModelIsAskedAtOnce() = runTest {
+        val weather = weather()
+        weather.addPlace(pittsburgh)
+        weather.refresh(pittsburgh)
+        weather.setPrefs { copy(model = ForecastModel.ECMWF) }
+        web.down["v1/forecast"] = IOException("offline")
+        weather.refresh(pittsburgh)
+        assertEquals("what it knows stays", ForecastModel.BEST, weather.reports.value.getValue("om1").model)
+        web.down.clear()
+        weather.refresh(pittsburgh)
+        assertEquals(ForecastModel.ECMWF, weather.reports.value.getValue("om1").model)
+        val asked = web.count("v1/forecast")
+        weather.refresh(pittsburgh)
+        assertEquals(asked, web.count("v1/forecast"))
+    }
+
     @Test fun freshDataIsNotFetchedAgain() = runTest {
         val weather = weather()
         weather.refresh(pittsburgh)

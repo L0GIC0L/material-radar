@@ -115,7 +115,7 @@ class Weather(
             val t = clock().epochSecond
             fun due(at: Long?, age: Int) = at == null || at > t + 60 || t - at >= if (force) minOf(age, FORCED) else age
             val model = _state.value.prefs.model
-            val wantForecast = due(old?.forecast?.fetchedAt, FORECAST_AGE)
+            val wantForecast = old?.model != model || due(old.forecast?.fetchedAt, FORECAST_AGE)
             val wantAir = due(old?.airAt, AIR_AGE)
             val wantAlerts = Nws.covers(place.at) && due(old?.alertsAt, ALERTS_AGE)
             if (!wantForecast && !wantAir && !wantAlerts) return
@@ -129,7 +129,7 @@ class Weather(
                     val newAir = air.await()
                     val newAlerts = alerts.await()
                     Report(
-                        at = place.at, forecast = forecast.await() ?: old?.forecast, air = newAir ?: old?.air, airAt = if (newAir != null) t else old?.airAt ?: 0,
+                        at = place.at, forecast = forecast.await() ?: old?.forecast, model = if (problem == null) model else old?.model ?: model, air = newAir ?: old?.air, airAt = if (newAir != null) t else old?.airAt ?: 0,
                         alerts = (newAlerts ?: old?.alerts.orEmpty()).filter { it.activeAt(clock()) }.sortedWith(Alert.WORST_FIRST), alertsAt = if (newAlerts != null) t else old?.alertsAt ?: 0,
                     )
                 }

@@ -75,6 +75,8 @@ class RadarEngine(
     private val web: Web,
     private val scope: CoroutineScope,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
+    /** Pictures per second, instead of what the settings say. */
+    private val pace: Float? = null,
     private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     private val _state = MutableStateFlow(LoopState())
@@ -366,7 +368,7 @@ class RadarEngine(
             while (true) {
                 val s = _state.value
                 // It rests on the newest picture and at the end, where one wants to look.
-                delay(when (s.index) { s.slots.lastIndex -> 1200L; s.newest -> 600L; else -> (1000 / prefs.speed.framesPerSecond).toLong() })
+                delay(when (s.index) { s.slots.lastIndex -> 1200L; s.newest -> 600L; else -> (1000 / (pace ?: prefs.speed.framesPerSecond)).toLong() })
                 val plan = plan ?: continue
                 _state.update { it.copy(index = it.slots.indices.map { i -> (it.index + 1 + i) % it.slots.size }.firstOrNull { i -> plan.of(Layer.RADAR, plan.slots[i]) in frames } ?: it.index) }
                 paints.trySend(Unit)

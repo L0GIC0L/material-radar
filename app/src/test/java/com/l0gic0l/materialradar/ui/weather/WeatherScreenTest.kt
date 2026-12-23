@@ -1,0 +1,212 @@
+package com.l0gic0l.materialradar.ui.weather
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialradar.Fixtures
+import com.l0gic0l.materialradar.data.CardId
+import com.l0gic0l.materialradar.data.HourMetric
+import com.l0gic0l.materialradar.data.IconStyle
+import com.l0gic0l.materialradar.data.Place
+import com.l0gic0l.materialradar.data.Problem
+import com.l0gic0l.materialradar.data.UiPrefs
+import com.l0gic0l.materialradar.ui.AppModel
+import com.l0gic0l.materialradar.ui.Stage
+import com.l0gic0l.materialradar.ui.StandInMap
+import com.l0gic0l.materialradar.ui.StormWeb
+import com.l0gic0l.materialradar.ui.adaptive.Fold
+import com.l0gic0l.materialradar.ui.far
+import com.l0gic0l.materialradar.ui.home
+import com.l0gic0l.materialradar.ui.modelOf
+import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.ui.until
+import java.time.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = android.app.Application::class, qualifiers = "w411dp-h891dp-xhdpi")
+class WeatherScreenTest {
+    @get:Rule val compose = createComposeRule()
+    @get:Rule val folder = TemporaryFolder()
+
+    private val opened = mutableListOf<Place>()
+    private var sky: Boolean? = null
+
+    private fun show(prefs: UiPrefs = UiPrefs(theme = ThemeMode.DARK, dynamicColor = false), fold: Fold = Fold(), beside: Boolean = false, at: Instant = Fixtures.recorded, places: List<Place> = listOf(home, far), web: StormWeb = StormWeb { at.epochSecond }): AppModel {
+        val app = modelOf(folder.newFolder(), prefs, web, places, at)
+        compose.setContent {
+            val light = prefs.theme == ThemeMode.LIGHT
+            Stage(app.weather.state.collectAsState().value.prefs, fold, if (light) StandInMap(androidx.compose.ui.graphics.Color(0xFFE9EDF2), androidx.compose.ui.graphics.Color(0xFFCBD3DC)) else StandInMap()) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { WeatherScreen(app, true, beside, Modifier.fillMaxSize(), { sky = it }, { opened += it }, {}, {}) }
+            }
+        }
+        return app
+    }
+
+    private fun AppModel.ready(place: Place = home) = compose.until { weather.reports.value[place.id]?.forecast != null && weather.status.value[place.id]?.loading == false }
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("src/test/screenshots/weather_$name.png")
+    }
+
+    private val noon = Instant.parse("2026-12-23T17:30:00Z")
+
+    @Test fun showsNowAndWhatComes() {
+        val app = show()
+        app.ready()
+        shot("phone")
+        compose.onAllNodesWithText("Pittsburgh", substring = true).onFirst().assertIsDisplayed()
+        compose.onNodeWithText("Tornado Warning").assertExists()
+        assertEquals("white letters on the sky", true, sky)
+        compose.onAllNodesWithTag("cards").onFirst().performScrollToNode(hasText("Two weeks"))
+        compose.waitForIdle()
+        assertFalse("the page's own on the bar", sky!!)
+        shot("scrolled")
+    }
+
+    @Test fun lightByDay() {
+        val app = show(UiPrefs(theme = ThemeMode.LIGHT, dynamicColor = false), at = noon)
+        app.ready()
+        shot("light")
+    }
+
+    @Config(qualifiers = "w411dp-h4900dp-xhdpi")
+    @Test fun everyCard() {
+        val app = show(UiPrefs(theme = ThemeMode.DARK, dynamicColor = false))
+        app.ready()
+        compose.until { compose.onAllNodesWithText("Average").fetchSemanticsNodes().isNotEmpty() }
+        shot("long_dark")
+    }
+
+    @Config(qualifiers = "w411dp-h4900dp-xhdpi")
+    @Test fun everyCardByDay() {
+        val app = show(UiPrefs(theme = ThemeMode.LIGHT, dynamicColor = false, icons = IconStyle.THEME), at = noon)
+        app.ready()
+        compose.until { compose.onAllNodesWithText("Average").fetchSemanticsNodes().isNotEmpty() }
+        shot("long_light")
+    }
+
+    @Test fun anHourAndADayTellMore() {
+        val app = show(UiPrefs(theme = ThemeMode.DARK, dynamicColor = false, hiddenCards = CardId.entries.toSet() - setOf(CardId.HOURLY, CardId.DAILY)))
+        app.ready()
+        shot("two")
+        compose.onAllNodesWithTag("cards").onFirst().performScrollToNode(hasText("Hour by hour"))
+        compose.onNodeWithText("Wind").performClick()
+        compose.waitForIdle()
+        assertEquals(HourMetric.WIND, app.weather.state.value.prefs.metric)
+        compose.onNodeWithContentDescription("Tue 9 PM", substring = true).performClick().assertIsSelected()
+        compose.onNodeWithText("humidity", substring = true).assertExists()
+        shot("wind")
+        compose.onAllNodesWithTag("cards").onFirst().performScrollToNode(hasText("Two weeks"))
+        compose.onNodeWithContentDescription("Tomorrow:", substring = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Sunrise").assertExists()
+        shot("day")
+    }
+
+    @Test fun theNextPlaceIsASwipeAway() {
+        val app = show()
+        app.ready()
+        compose.onRoot().performTouchInput { swipeLeft(startX = right * 0.9f, endX = right * 0.1f, durationMillis = 200) }
+        app.ready(far)
+        compose.until { app.weather.state.value.selected == far.id }
+        compose.onAllNodesWithText("Paris", substring = true).onFirst().assertIsDisplayed()
+        shot("paris")
+        // And another screen can choose one, too.
+        app.weather.select(home.id)
+        compose.waitForIdle()
+        compose.onAllNodesWithText("Pittsburgh", substring = true).onFirst().assertIsDisplayed()
+    }
+
+    @Test fun theSmallRadarOpensTheLargeOne() {
+        val app = show(UiPrefs(theme = ThemeMode.DARK, dynamicColor = false, hiddenCards = CardId.entries.toSet() - CardId.RADAR), at = noon)
+        app.ready()
+        compose.until { compose.onAllNodesWithText("Radar, ", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        shot("radar")
+        compose.onNode(hasContentDescription("Radar, opens the map")).performClick()
+        assertEquals(listOf(home), opened)
+    }
+
+    @Test fun withoutANetwork() {
+        val web = StormWeb { Fixtures.recorded.epochSecond }.apply { down += "http" }
+        val app = show(web = web)
+        compose.until { app.weather.status.value[home.id]?.problem != null }
+        compose.onNodeWithText(Problem.BUSY.label).assertIsDisplayed()
+        shot("offline")
+        web.down.clear()
+        compose.onNodeWithText("Try again").performClick()
+        app.ready()
+    }
+
+    @Test fun theFirstStart() {
+        show(places = emptyList(), at = noon)
+        compose.onNodeWithText("Use my location").assertIsDisplayed()
+        shot("welcome")
+    }
+
+    @Config(qualifiers = "w891dp-h411dp-xhdpi")
+    @Test fun sideways() {
+        val app = show()
+        app.ready()
+        shot("sideways")
+    }
+
+    @Config(qualifiers = "w421dp-h701dp-xhdpi")
+    @Test fun besideTheRadar() {
+        val app = show(beside = true, at = noon, fold = Fold(book = true, hinge = Rect(836f, 0f, 846f, 1402f)))
+        app.ready()
+        assertEquals("the sky is a card here", false, sky)
+        assertTrue(compose.onAllNodesWithText("Radar, ", substring = true).fetchSemanticsNodes().isEmpty())
+        shot("beside")
+    }
+
+    @Config(qualifiers = "w701dp-h841dp-xhdpi")
+    @Test fun halfFolded() {
+        val app = show(fold = Fold(tabletop = true, hinge = Rect(0f, 841f, 1402f, 841f)))
+        app.ready()
+        shot("tabletop")
+    }
+
+    @Config(qualifiers = "w700dp-h1000dp-xhdpi")
+    @Test fun twoColumns() {
+        val app = show(UiPrefs(theme = ThemeMode.LIGHT, dynamicColor = false), at = noon)
+        app.ready()
+        shot("columns")
+    }
+
+    @Config(qualifiers = "w411dp-h891dp-xhdpi", fontScale = 1.6f)
+    @Test fun largeLetters() {
+        val app = show()
+        app.ready()
+        shot("large")
+    }
+}

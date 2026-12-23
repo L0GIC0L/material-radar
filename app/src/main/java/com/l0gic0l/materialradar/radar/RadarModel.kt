@@ -56,7 +56,7 @@ class RadarModel(
     data class Setup(val prefs: RadarPrefs, val units: Units, val zone: ZoneId, val tones: Tones, val colors: MapColors)
 
     val map = MapState(weather.state.value.run { camera ?: current?.let { Camera(it.at, NEAR) } ?: Camera(LatLon(38.5, -96.5), 3.3) })
-    val engine = RadarEngine(web, scope, compute, clock)
+    val engine = RadarEngine(web, scope, compute, clock = clock)
     val feed = OverlayFeed(web, scope, compute, clock)
 
     var tapped by mutableStateOf<Tapped?>(null)

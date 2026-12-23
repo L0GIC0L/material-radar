@@ -20,6 +20,7 @@ import com.l0gic0l.materialradar.data.Backdrop
 import com.l0gic0l.materialradar.ui.expressive.morphPath
 import com.l0gic0l.materialradar.ui.motion.decorativeMotion
 import com.l0gic0l.materialradar.ui.motion.rememberSeconds
+import com.l0gic0l.materialradar.ui.theme.tuned
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -38,7 +39,8 @@ fun PageBackdrop(kind: Backdrop, particles: ParticleState, modifier: Modifier = 
         Backdrop.SPARKS -> if (moving) ParticleField(particles, colours, modifier)
         Backdrop.SHAPES -> ShapesBackdrop(colours, moving, modifier)
         Backdrop.WAVES -> WavesBackdrop(colours, moving, modifier)
-        Backdrop.GLOW -> GlowBackdrop(colours, moving, modifier)
+        // Neighbors on the color wheel: opposite ones would mix to brown where they meet.
+        Backdrop.GLOW -> GlowBackdrop(listOf(scheme.primary, scheme.primary.tuned(48f), scheme.primary.tuned(-48f)), moving, modifier)
     }
 }
 
@@ -109,7 +111,7 @@ private fun WavesBackdrop(colours: List<Color>, moving: Boolean, modifier: Modif
 private fun GlowBackdrop(colours: List<Color>, moving: Boolean, modifier: Modifier) {
     val seconds = rememberSeconds(moving)
     // The same tint reads much stronger on a dark background.
-    val strength = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.26f else 0.30f
+    val strength = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) 0.20f else 0.24f
     Canvas(modifier) {
         val t = seconds.floatValue
         for (i in 0..4) {

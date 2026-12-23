@@ -1,0 +1,82 @@
+package com.l0gic0l.materialradar.ui.weather
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.l0gic0l.materialradar.core.Condition
+import com.l0gic0l.materialradar.core.LatLon
+import com.l0gic0l.materialradar.core.Sky
+import com.l0gic0l.materialradar.Fixtures
+import com.l0gic0l.materialradar.data.UiPrefs
+import com.l0gic0l.materialradar.ui.theme.RadarTheme
+import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import java.time.Instant
+import java.time.ZoneId
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], application = android.app.Application::class, qualifiers = "w1000dp-h1130dp-mdpi")
+class SkySceneTest {
+    @get:Rule val compose = createComposeRule()
+
+    private fun sheet(theme: ThemeMode, name: String) {
+        val all = listOf(
+            "Clear" to Triple(Condition(Sky.CLEAR), 0, 40.0), "Sunset" to Triple(Condition(Sky.MOSTLY_CLEAR), 20, 2.0), "Dusk" to Triple(Condition(Sky.PARTLY_CLOUDY), 45, -4.0), "Night" to Triple(Condition(Sky.CLEAR), 0, -30.0),
+            "Partly" to Triple(Condition(Sky.PARTLY_CLOUDY), 50, 35.0), "Cloudy" to Triple(Condition(Sky.CLOUDY), 100, 30.0), "Fog" to Triple(Condition(Sky.FOG), 100, 12.0), "Cloudy night" to Triple(Condition(Sky.PARTLY_CLOUDY), 60, -30.0),
+            "Drizzle" to Triple(Condition(Sky.DRIZZLE), 100, 30.0), "Rain" to Triple(Condition(Sky.RAIN, 2), 100, 30.0), "Heavy rain" to Triple(Condition(Sky.RAIN, 3), 100, 20.0), "Rain at night" to Triple(Condition(Sky.RAIN, 2), 100, -30.0),
+            "Snow" to Triple(Condition(Sky.SNOW, 2), 100, 20.0), "Snow at night" to Triple(Condition(Sky.SNOW, 3), 100, -30.0), "Thunder" to Triple(Condition(Sky.THUNDER, 2), 100, 30.0), "Freezing rain" to Triple(Condition(Sky.FREEZING_RAIN, 2), 100, 10.0),
+        )
+        compose.setContent {
+            RadarTheme(UiPrefs(theme = theme, dynamicColor = false)) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.padding(8.dp), Arrangement.spacedBy(8.dp)) {
+                        for (row in all.chunked(4)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for ((label, s) in row) Column {
+                                SkyScene(SkyState(s.first, s.second, s.third, if (s.third > 25) 0.45f else 0.8f, 0.62f, false, 5f), Modifier.size(240.dp, 250.dp), active = false, open = s.third > 25)
+                                Text(label, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage("src/test/screenshots/sky_$name.png")
+    }
+
+    @Test fun light() = sheet(ThemeMode.LIGHT, "light")
+    @Test fun dark() = sheet(ThemeMode.DARK, "dark")
+
+    @Test fun followsTheSunOfThePlace() {
+        val now = Fixtures.pittsburgh.now
+        val zone = ZoneId.of("America/New_York")
+        val at = LatLon(40.44, -80.0)
+        fun state(time: String) = SkyState.of(now, at, zone, Instant.parse(time))
+        val morning = state("2026-12-22T13:30:00Z")
+        val noon = state("2026-12-22T17:20:00Z")
+        val evening = state("2026-12-22T21:15:00Z")
+        assertTrue(morning.altitude > 0 && morning.course < 0.4f)
+        assertEquals("over the south at noon", 0.5f, noon.course, 0.03f)
+        assertTrue(evening.course > 0.6f)
+        val midnight = state("2026-12-23T05:20:00Z")
+        assertTrue(midnight.altitude < -50)
+        assertEquals(0.5f, midnight.course, 0.05f)
+    }
+}

@@ -12,6 +12,7 @@ import com.l0gic0l.materialradar.data.RadarPrefs
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.data.Weather
 import com.l0gic0l.materialradar.data.Web
+import com.l0gic0l.materialradar.radar.RadarEngine
 import com.l0gic0l.materialradar.radar.RadarModel
 import java.time.Instant
 import java.time.ZoneId
@@ -25,15 +26,18 @@ import kotlinx.coroutines.launch
 /** What the screens share. It lives as long as the app's window, however often the phone is folded. */
 @Stable
 class AppModel(
-    web: Web,
+    private val web: Web,
     val weather: Weather,
     private val locator: Locator,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-    compute: CoroutineDispatcher = Dispatchers.Default,
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
     val clock: () -> Instant = Instant::now,
     val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel(scope) {
     val radar = RadarModel(web, viewModelScope, weather, compute) { clock().epochSecond }
+
+    /** A radar of its own for a small map, that lives as long as [scope]. It plays slowly, as it has few pictures. */
+    fun smallRadar(scope: CoroutineScope) = RadarEngine(web, scope, compute, pace = 3f) { clock().epochSecond }
 
     /** While the phone looks for where it is. */
     var locating by mutableStateOf(false)
@@ -69,5 +73,8 @@ class AppModel(
         }
     }
 
-    fun refresh(force: Boolean = false) { viewModelScope.launch { weather.refreshAll(force) } }
+    fun refresh(force: Boolean = false) = viewModelScope.launch { weather.refreshAll(force) }
+
+    /** Goes on when the page is left or the phone is folded in the meantime. */
+    fun refresh(place: Place, force: Boolean = false) = viewModelScope.launch { weather.refresh(place, force) }
 }
