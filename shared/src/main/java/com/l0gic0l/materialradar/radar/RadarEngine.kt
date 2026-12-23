@@ -1,6 +1,7 @@
 package com.l0gic0l.materialradar.radar
 
 import android.graphics.Bitmap
+import android.os.SystemClock
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LookAhead
 import com.l0gic0l.materialradar.data.Overlay
@@ -12,6 +13,7 @@ import com.l0gic0l.materialradar.data.WebError
 import java.io.IOException
 import java.time.Instant
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -28,7 +30,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
@@ -38,6 +42,9 @@ enum class Layer { SATELLITE, RADAR, LIGHTNING }
 /** The map. A [picture][show] is painted over afterwards, so it has to be copied before the call returns. */
 interface Screen {
     fun show(layer: Layer, picture: Bitmap?, window: MapWindow?)
+
+    /** Returns when what was shown last can be seen. A map that takes long for that gets fewer pictures. */
+    suspend fun drawn() {}
 }
 
 /** What is looked at: all radars now, a single one, or how it was. */
@@ -59,6 +66,7 @@ data class LoopState(
     val loaded: Set<Int> = emptySet(),
     /** Those that have something to show in the middle of the map: their own picture, or one that stands in for it. */
     val seen: Set<Int> = emptySet(),
+    /** The picture that can be seen, or the nearer one while the loop is on its way from one to the next. */
     val index: Int = 0,
     /** The last slot that was measured; what follows is a forecast. */
     val newest: Int = -1,
@@ -76,19 +84,25 @@ data class LoopState(
 }
 
 /**
- * Loads the pictures of the loop for what the map shows, plays them, and paints them in the chosen colors.
- * Everything but the painting and the network happens on the thread of [scope].
+ * Loads the pictures of the loop for what the map shows, plays them, and paints them, and what lies between them, in
+ * the chosen colors. Everything but the painting and the network happens on the thread of [scope].
  */
 class RadarEngine(
     private val web: Web,
     private val scope: CoroutineScope,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
-    /** Pictures per second, instead of what the settings say. */
+    /** Steps of five minutes that go by in a second, instead of what the settings say. */
     private val pace: Float? = null,
+    /** Milliseconds, to keep time by. */
+    private val uptime: () -> Long = SystemClock::uptimeMillis,
     private val clock: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     private val _state = MutableStateFlow(LoopState())
     val state: StateFlow<LoopState> = _state.asStateFlow()
+    private val _at = MutableStateFlow(0f)
+
+    /** Where on the timeline the loop is: at a slot, or somewhere on the way from one to the next. */
+    val at: StateFlow<Float> = _at.asStateFlow()
 
     /** The map to paint on; a new one gets everything the last one had. */
     var screen: Screen? = null
@@ -115,20 +129,21 @@ class RadarEngine(
     }
 
     /** What is on the map now, to paint only what changed. */
-    private data class Look(val frame: Frame?, val lut: IntArray?, val smooth: Boolean, val window: MapWindow?) {
-        override fun equals(other: Any?) = other is Look && other.frame === frame && other.lut === lut && other.smooth == smooth && other.window == window
-        override fun hashCode() = System.identityHashCode(frame)
+    private data class Look(val one: Frame?, val other: Frame?, val share: Float, val shades: IntArray?, val smooth: Boolean, val window: MapWindow?) {
+        override fun equals(other: Any?) = other is Look && other.one === one && other.other === this.other && other.share == share && other.shades === shades && other.smooth == smooth && other.window == window
+        override fun hashCode() = System.identityHashCode(one)
     }
 
+    /** Where colors become a picture. */
     private class Canvas {
         private var colors = IntArray(0)
         private var picture: Bitmap? = null
 
-        fun paint(frame: Frame, lut: IntArray, smooth: Boolean, window: MapWindow = frame.window): Bitmap {
+        suspend fun paint(window: MapWindow, fill: suspend (IntArray) -> Unit): Bitmap {
             val w = window.width
             val h = window.height
             if (colors.size != w * h) colors = IntArray(w * h)
-            Painter.paint(frame, lut, smooth, colors, window)
+            fill(colors)
             val b = picture?.takeIf { it.width == w && it.height == h } ?: Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { picture = it }
             b.setPixels(colors, 0, w, 0, 0, w, h)
             return b
@@ -149,11 +164,22 @@ class RadarEngine(
 
     /** The pictures that could not be had when they were last asked for. */
     private val missing = mutableSetOf<Wanted>()
-    private val luts = mutableMapOf<Scale, IntArray>()
+
+    /** Those of each layer that are there, in the order of time. */
+    private val stops = mutableMapOf<Layer, List<Stop>>()
+    private val sketches = Sketches(scope, compute)
+    private val shades = mutableMapOf<Scale, IntArray>()
     private val canvases = mutableMapOf<Layer, Canvas>()
     private val shown = mutableMapOf<Layer, Look>()
     private val paints = Channel<Unit>(Channel.CONFLATED)
+    private val painting = Mutex()
+    private val head = Playhead()
+
+    /** Whether the loop stays at a picture, also if there is none to be had, and is not on its way between two. */
+    private var resting = true
     private var loader: Job? = null
+
+    /** Moves the loop, whether it plays or only comes to rest. */
     private var player: Job? = null
     private var lastFailure: Exception? = null
 
@@ -178,8 +204,9 @@ class RadarEngine(
         val repaint = tones != this.tones || prefs.colors != old.colors || prefs.hideWeak != old.hideWeak
         this.prefs = prefs
         this.tones = tones
-        if (repaint) { luts.clear(); readAgain() }
+        if (repaint) { shades.clear(); readAgain() }
         if (plan == null) startsPlaying = prefs.autoPlay else if (prefs.autoPlay != old.autoPlay) if (prefs.autoPlay) play() else pause()
+        if (prefs.glide != old.glide) run()
         fun part(p: RadarPrefs) = listOf(p.product, p.sharp, p.length, p.step, p.ahead, p.satellite, Overlay.LIGHTNING in p.overlays)
         if (part(old) != part(prefs)) restart(0) else paints.trySend(Unit)
     }
@@ -208,18 +235,83 @@ class RadarEngine(
     }
 
     fun pause() {
-        startsPlaying = false
-        _state.update { it.copy(playing = false) }
-        player?.cancel()
+        val playing = _state.value.playing
+        halt()
+        // It does not go back for the picture it has just left.
+        if (playing) land(plan?.let { stops(it, Layer.RADAR) }?.firstOrNull { it.time >= head.time }?.index ?: _state.value.index)
     }
 
+    /** Turns to a picture. */
     fun seek(index: Int) {
-        pause()
-        _state.update { it.copy(index = index.coerceIn(0, (it.slots.size - 1).coerceAtLeast(0))) }
-        paints.trySend(Unit)
+        halt()
+        land(index.coerceIn(0, (_state.value.slots.size - 1).coerceAtLeast(0)))
     }
 
     fun step(by: Int) = seek(_state.value.index + by)
+
+    /** Follows a finger on the timeline, also between two pictures. */
+    fun scrub(at: Float) {
+        halt()
+        val slots = _state.value.slots
+        if (slots.isEmpty()) return
+        val to = at.coerceIn(0f, slots.lastIndex.toFloat())
+        if (!prefs.glide) return rest(to.roundToInt())
+        resting = false
+        move(Loop.time(slots, to))
+        paints.trySend(Unit)
+    }
+
+    /** The finger is gone. */
+    fun release() { if (!resting && !_state.value.playing) land(_state.value.index) }
+
+    private fun halt() {
+        startsPlaying = false
+        _state.update { it.copy(playing = false) }
+        player?.cancel()
+        head.fade = 0f
+    }
+
+    /** Stays at the picture [index]. */
+    private fun rest(index: Int) {
+        resting = true
+        head.fade = 0f
+        _state.value.slots.getOrNull(index)?.let { head.time = it.time.toDouble() }
+        _at.value = index.toFloat()
+        name(index)
+        paints.trySend(Unit)
+    }
+
+    /** Comes to rest at the picture [index]. If it is not far it glides there; else there is nothing to be seen on the way. */
+    private fun land(index: Int) {
+        val to = _state.value.slots.getOrNull(index) ?: return
+        val way = abs(index - _at.value)
+        if (!active || !prefs.glide || way == 0f || way > 1) return rest(index)
+        val from = head.time
+        resting = false
+        name(index)
+        player = scope.launch {
+            val beat = Beat(uptime)
+            var gone = beat.next()
+            while (gone < way * LANDING) {
+                head.time = from + (to.time - from) * gone / (way * LANDING)
+                _at.value = Loop.place(_state.value.slots, head.time)
+                paint(beat::wait)
+                gone += beat.next()
+            }
+            rest(index)
+            paint(beat::wait)
+        }
+    }
+
+    /** The loop is at [time]. */
+    private fun move(time: Double) {
+        val slots = _state.value.slots
+        head.time = time
+        _at.value = Loop.place(slots, time)
+        name(plan?.let { Sketches.nearest(stops(it, Layer.RADAR), time) }?.index ?: _at.value.roundToInt())
+    }
+
+    private fun name(index: Int) { if (index != _state.value.index) _state.update { it.copy(index = index) } }
 
     /** Whether the picture on the map shows a point. Only then it is dry where there is nothing to [read]. */
     fun covers(at: LatLon): Boolean = under(at) != null
@@ -227,7 +319,7 @@ class RadarEngine(
     /** The picture on the map, and where in it a point is. */
     private fun under(at: LatLon): Pair<Frame, Int>? {
         val slot = _state.value.slot ?: return null
-        val frame = plan?.let { frame(it, Layer.RADAR, slot) } ?: return null
+        val frame = plan?.let { frame(it, slot) } ?: return null
         return frame.window.index(at).takeIf { it >= 0 }?.let { frame to it }
     }
 
@@ -249,9 +341,9 @@ class RadarEngine(
     fun along(at: LatLon): List<Int> {
         val plan = plan ?: return emptyList()
         return plan.slots.map { slot ->
-            val frame = frame(plan, Layer.RADAR, slot) ?: return@map 0
+            val frame = frame(plan, slot) ?: return@map 0
             val i = frame.window.index(at)
-            if (i < 0) 0 else lut(frame.scale)[frame.data[i].toInt() and 0xFF].let { if (it ushr 24 == 0) 0 else it }
+            if (i < 0) 0 else shades(frame.scale)[(frame.data[i].toInt() and 0xFF) * 16].let { if (it ushr 24 == 0) 0 else it }
         }
     }
 
@@ -260,12 +352,12 @@ class RadarEngine(
         val plan = plan(view)
         val source = plan.measured
         val window = MapWindow.around(view, source.levels, source.grid)
-        val colors = lut(source.scale)
+        val colors = shades(source.scale)
         val gate = Semaphore(PARALLEL)
         plan.slots.filter { !it.ahead }.let { if (newest) it.takeLast(1) else it }.map { slot ->
             async {
                 val frame = gate.withPermit { picture(Wanted(source, slot.moment), window) } ?: return@async null
-                Still(slot.time, withContext(compute) { Canvas().paint(frame, colors, prefs.smooth) }, window, source.credit)
+                Still(slot.time, withContext(compute) { Canvas().paint(window) { Painter.paint(Painter.sheet(frame, window, prefs.smooth, prefs.hideWeak), colors, it) } }, window, source.credit)
             }
         }.awaitAll().filterNotNull()
     }
@@ -275,18 +367,25 @@ class RadarEngine(
         if (active) return
         frames.clear()
         canvases.clear()
+        tidy()
         readAgain()
     }
 
     /** Finds out what there is to see now, and lets everyone know who has read from it. */
-    private fun readAgain(change: (LoopState) -> LoopState = { it }) = _state.update { s ->
-        fun those(test: Plan.(Slot) -> Boolean): Set<Int> = plan?.run { slots.indices.filterTo(mutableSetOf()) { test(slots[it]) } }.orEmpty()
-        change(s).copy(
-            loaded = those { slot -> of(Layer.RADAR, slot)!!.let { w -> frames[w]?.window.let { it != null && it == windows[w.source] } } },
-            seen = those { slot -> frame(this, Layer.RADAR, slot).let { it != null && it.window.index(view!!.center) >= 0 } },
-            edition = s.edition + 1,
-        )
+    private fun readAgain(change: (LoopState) -> LoopState = { it }) {
+        stops.clear()
+        _state.update { s ->
+            fun those(test: Plan.(Slot) -> Boolean): Set<Int> = plan?.run { slots.indices.filterTo(mutableSetOf()) { test(slots[it]) } }.orEmpty()
+            change(s).copy(
+                loaded = those { slot -> of(Layer.RADAR, slot)!!.let { w -> frames[w]?.window.let { it != null && it == windows[w.source] } } },
+                seen = those { slot -> frame(this, slot).let { it != null && it.window.index(view!!.center) >= 0 } },
+                edition = s.edition + 1,
+            )
+        }
     }
+
+    /** Lets go of what was worked out from pictures that are gone. */
+    private fun tidy() = sketches.keep(frames.values)
 
     private fun restart(wait: Long) {
         loader?.cancel()
@@ -314,6 +413,7 @@ class RadarEngine(
             fetch(plan)
             // Whatever has stood in is no longer needed.
             frames.keys.retainAll(plan.order.toSet())
+            tidy()
             if (_state.value.let { s -> s.loaded.any { it <= s.newest } }) null else lastFailure?.let(Problem::of)
         } catch (e: CancellationException) {
             throw e
@@ -366,27 +466,39 @@ class RadarEngine(
         missing.retainAll(new.order.toSet())
         frames.keys.retainAll(new.order.toSet() + new.slots.mapNotNull { standIn(new.of(Layer.RADAR, it)!!) })
         plan = new
-        readAgain { s ->
-            val newest = new.slots.indexOfLast { !it.ahead }
-            val index = when {
-                s.mode is Mode.Past && old?.measured != new.measured -> 0
-                old == null || s.slot == null || old.measured.subject != new.measured.subject || s.index == s.newest -> newest
-                else -> s.slot!!.time.let { t -> new.slots.indices.minBy { abs(new.slots[it].time - t) } }
-            }
-            s.copy(slots = new.slots, newest = newest, index = index, name = new.measured.name, credits = new.sources.map { it.credit }.distinct(), scale = new.measured.scale)
+        val was = _state.value
+        val newest = new.slots.indexOfLast { !it.ahead }
+        val between = _at.value != was.index.toFloat()
+        val index = when {
+            was.mode is Mode.Past && old?.measured != new.measured -> 0
+            old == null || was.slot == null || old.measured.subject != new.measured.subject || was.index == was.newest && !between -> newest
+            // On its way the loop goes on from the same time, so that nothing jumps.
+            between -> null
+            else -> was.slot!!.time.let { t -> new.slots.indices.minBy { abs(new.slots[it].time - t) } }
         }
+        readAgain { it.copy(slots = new.slots, newest = newest, index = index ?: 0, name = new.measured.name, credits = new.sources.map { s -> s.credit }.distinct(), scale = new.measured.scale) }
+        if (index != null) head.time = new.slots[index].time.toDouble()
+        move(head.time)
+        // Whatever was coming to rest is there now.
+        if (!was.playing && player?.isActive == true) { player?.cancel(); resting = true }
+        if (resting) rest(index ?: _state.value.index)
         paints.trySend(Unit)
     }
 
-    /** The picture of [layer] for [slot]. As long as it is on its way, one that shows the same a little earlier or later, or more coarsely, stands in for it. */
-    private fun frame(plan: Plan, layer: Layer, slot: Slot): Frame? {
-        val wanted = plan.of(layer, slot) ?: return null
-        return frames[wanted] ?: if (layer == Layer.RADAR && wanted !in missing) standIn(wanted)?.let(frames::get) else null
+    /** The picture of the radar for [slot]. As long as it is on its way, one that shows the same a little earlier or later, or more coarsely, stands in for it. */
+    private fun frame(plan: Plan, slot: Slot): Frame? {
+        val wanted = plan.of(Layer.RADAR, slot)!!
+        return frames[wanted] ?: if (wanted !in missing) standIn(wanted)?.let(frames::get) else null
     }
 
     private fun standIn(wanted: Wanted): Wanted? {
         fun apart(other: Wanted) = abs(other.moment.time - wanted.moment.time)
         return frames.keys.filter { it.source.subject == wanted.source.subject && apart(it) <= STAND_IN }.minByOrNull(::apart)
+    }
+
+    private fun stops(plan: Plan, layer: Layer): List<Stop> = stops.getOrPut(layer) {
+        if (layer == Layer.RADAR) plan.slots.mapIndexedNotNull { i, s -> frame(plan, s)?.let { Stop(s.time, it, i, s.ahead) } }
+        else plan.extras[layer]?.let { t -> t.moments.mapNotNull { m -> frames[Wanted(t.source, m)]?.let { Stop(m.time, it) } } }.orEmpty()
     }
 
     private suspend fun fetch(plan: Plan) = coroutineScope {
@@ -399,8 +511,7 @@ class RadarEngine(
                 val frame = gate.withPermit { picture(w, window) }
                 if (frame == null) missing += w else { missing -= w; frames[w] = frame }
                 readAgain()
-                val slot = _state.value.slot
-                if (slot != null && Layer.entries.any { plan.of(it, slot) == w }) paints.trySend(Unit)
+                paints.trySend(Unit)
             }
         }
         jobs.filterKeys { it in measured }.values.filterNotNull().joinAll()
@@ -412,41 +523,106 @@ class RadarEngine(
 
     private fun run() {
         player?.cancel()
-        if (!active || !_state.value.playing) return
-        player = scope.launch {
-            while (true) {
-                val s = _state.value
-                // It rests on the newest picture and at the end, where one wants to look.
-                delay(when (s.index) { s.slots.lastIndex -> 1200L; s.newest -> 600L; else -> (1000 / (pace ?: prefs.speed.framesPerSecond)).toLong() })
-                val plan = plan ?: continue
-                _state.update { it.copy(index = it.slots.indices.map { i -> (it.index + 1 + i) % it.slots.size }.firstOrNull { i -> frame(plan, Layer.RADAR, plan.slots[i]) != null } ?: it.index) }
-                paints.trySend(Unit)
+        if (!_state.value.playing) { if (!resting) rest(_state.value.index); return }
+        if (!active) return
+        resting = false
+        player = scope.launch { if (prefs.glide) glide() else hop() }
+    }
+
+    /** Plays the loop as one movement. */
+    private suspend fun glide() {
+        val beat = Beat(uptime)
+        plan?.let { beat.rest(head.rest(stops(it, Layer.RADAR))) }
+        while (true) {
+            val rest = play(beat.next())
+            paint {
+                prepare()
+                beat.wait()
             }
+            if (rest > 0) beat.rest(rest)
         }
     }
 
-    private fun lut(scale: Scale) = luts.getOrPut(scale) { RadarPalette.of(prefs.colors, scale, tones, prefs.hideWeak) }
+    /** Plays the loop picture by picture. */
+    private suspend fun hop() {
+        fun stops() = plan?.let { stops(it, Layer.RADAR) }.orEmpty()
+        fun next(stops: List<Stop>) = stops.firstOrNull { it.time > head.time } ?: stops.firstOrNull()
+        while (true) {
+            val stops = stops()
+            val here = Sketches.nearest(stops, head.time)
+            val next = next(stops)
+            delay(head.rest(stops).takeIf { it > 0 } ?: if (here == null || next == null) Playhead.NEWEST else Playhead.leg(here, next, stops, speed).toLong())
+            next(stops())?.let { move(it.time.toDouble()) }
+            paints.trySend(Unit)
+        }
+    }
 
-    private suspend fun paint() {
-        val screen = screen ?: return
+    private val speed get() = pace ?: prefs.speed.pace
+
+    private fun play(ms: Double): Long {
+        val plan = plan ?: return Playhead.NEWEST
+        return head.go(ms, stops(plan, Layer.RADAR), speed).also { move(head.time) }
+    }
+
+    /** Has done what the step after this one will need, as long as there is time for it. */
+    private fun prepare() {
         val plan = plan ?: return
-        val slot = _state.value.slot ?: return
-        for (layer in Layer.entries) {
-            val wanted = plan.of(layer, slot)
-            val frame = frame(plan, layer, slot)
+        val stops = stops(plan, Layer.RADAR)
+        if (stops.size < 2) return
+        val next = stops.indexOfFirst { it.time > head.time }.takeIf { it in 0 until stops.lastIndex } ?: 0
+        val time = (stops[next].time + stops[next + 1].time) / 2.0
+        for (layer in Layer.entries) scene(plan, layer, time)?.let { sketches.of(it, window(plan, layer), prefs.smooth, prefs.hideWeak) }
+    }
+
+    private fun shades(scale: Scale) = shades.getOrPut(scale) { Painter.shades(RadarPalette.of(prefs.colors, scale, tones, prefs.hideWeak), scale) }
+
+    /** The part of the world to paint a layer for. All of its pictures share it, or the map might show one of them where the last one was. */
+    private fun window(plan: Plan, layer: Layer): MapWindow {
+        val source = if (layer == Layer.RADAR) plan.measured else plan.extras.getValue(layer).source
+        val own = windows.getValue(source)
+        return view?.let { Painter.window(own, source.scale, it, prefs.smooth) } ?: own
+    }
+
+    /** What a layer shows at a time. */
+    private fun scene(plan: Plan, layer: Layer, time: Double): Scene? =
+        sketches.scene(stops(plan, layer), time, prefs.glide && layer != Layer.LIGHTNING, if (layer == Layer.RADAR) Long.MAX_VALUE else plan.extras[layer]?.most ?: return null)
+
+    /** What a layer shows now. */
+    private fun scene(plan: Plan, layer: Layer): Scene? {
+        if (layer == Layer.RADAR && resting) return _state.value.slot?.let { frame(plan, it) }?.let { Scene(it) }
+        if (head.fade == 0f) return scene(plan, layer, head.time)
+        val stops = stops(plan, Layer.RADAR)
+        fun at(stop: Stop) = scene(plan, layer, stop.time.toDouble())?.let { if (it.other != null && it.share > 0.5f) it.other else it.one }
+        val last = at(stops.last())
+        val first = at(stops.first())
+        return if (last == null || first == null || last === first) (if (head.fade < 0.5f) last else first)?.let { Scene(it) } else Scene(last, first, head.fade)
+    }
+
+    /** Paints what there is to see, and puts it on the map when that is done with the last one and it is time for it. */
+    private suspend fun paint(due: suspend () -> Unit = {}) = painting.withLock {
+        val screen = screen
+        val plan = plan
+        if (screen == null || plan == null) { due(); return }
+        val ready = Layer.entries.mapNotNull { layer ->
+            val scene = scene(plan, layer)
             // Clouds that are still on their way do not blink; an echo from another time would be wrong.
-            if (frame == null && wanted != null && layer != Layer.RADAR) continue
-            val window = frame?.let { f -> view?.let { Painter.window(f, it, prefs.smooth) } ?: f.window }
-            val look = Look(frame, frame?.let { lut(it.scale) }, prefs.smooth, window)
-            if (look == shown[layer]) continue
-            if (frame == null || window == null) {
-                screen.show(layer, null, null)
-            } else {
+            if (scene == null && plan.extras[layer]?.let { Loop.nearest(it.moments, head.time.toLong(), it.most) } != null) return@mapNotNull null
+            val shades = scene?.let { shades(it.one.scale) }
+            val window = scene?.let { window(plan, layer) }
+            val look = Look(scene?.one, scene?.other, scene?.share ?: 0f, shades, prefs.smooth, window)
+            if (look == shown[layer]) return@mapNotNull null
+            val picture = if (scene == null || shades == null || window == null) null else {
+                val sketch = sketches.of(scene, window, prefs.smooth, prefs.hideWeak)
                 val canvas = canvases.getOrPut(layer) { Canvas() }
-                val picture = withContext(compute) { canvas.paint(frame, look.lut!!, look.smooth, window) }
-                if (screen !== this.screen) return
-                screen.show(layer, picture, window)
+                withContext(compute) { canvas.paint(window) { sketch.paint(shades, it) } }
             }
+            Triple(layer, look, picture)
+        }
+        screen.drawn()
+        due()
+        if (screen !== this.screen) return
+        for ((layer, look, picture) in ready) {
+            screen.show(layer, picture, look.window)
             shown[layer] = look
         }
     }
@@ -467,5 +643,8 @@ class RadarEngine(
         /** Seconds without a new picture after which a service counts as down. */
         const val ASLEEP = 2700L
         const val PAST_MINUTES = 120
+
+        /** Milliseconds from one picture to the next when it is not the loop that moves. */
+        const val LANDING = 200
     }
 }

@@ -146,7 +146,8 @@ internal fun RadarPage(app: AppModel, ways: Ways) {
             // A touch that begins here never gets to the map, which would keep it, so that a swipe goes back.
             Box(Modifier.width(EDGE).fillMaxHeight().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
             val strip = remember(state.edition, place) { place?.let { model.engine.along(it.at) }.orEmpty() }
-            TimeRing(state, strip, "$time, $sub", { model.engine.seek(it); touches++ }, Modifier.fillMaxSize())
+            val at = model.engine.at.collectAsStateWithLifecycle()
+            TimeRing(state, at::value, strip, "$time, $sub", model.engine::seek, { model.engine.scrub(it); touches++ }, model.engine::release, Modifier.fillMaxSize())
             // The buttons follow the ring; the one in the middle is the one to play.
             val away = maxWidth / 2 - RING - PLAY / 2
             val spread = 2 * asin((PLAY / 2 + TOOL / 2 + 5.dp) / 2 / away) * 180 / PI.toFloat()
@@ -209,16 +210,18 @@ private val RingShape = GenericShape { size, _ ->
 }
 
 /**
- * The pictures of the loop along the lower edge, to run a finger along. What was measured has a solid ground, what
- * is forecast a lighter one, and [strip] is what each picture has at the chosen place.
+ * The pictures of the loop along the lower edge, to run a finger along, also from one to the next: [at] is where the
+ * loop is by now. What was measured has a solid ground, what is forecast a lighter one, and [strip] is what each
+ * picture has at the chosen place.
  */
 @Composable
-private fun TimeRing(state: LoopState, strip: List<Int>, says: String, onSeek: (Int) -> Unit, modifier: Modifier) {
+private fun TimeRing(state: LoopState, at: () -> Float, strip: List<Int>, says: String, onSeek: (Int) -> Unit, onScrub: (Float) -> Unit, onRelease: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val tick = rememberTick()
     val count = state.slots.size
     val index by rememberUpdatedState(state.index)
-    val seek by rememberUpdatedState(onSeek)
+    val scrub by rememberUpdatedState(onScrub)
+    val release by rememberUpdatedState(onRelease)
     var held by remember { mutableStateOf(false) }
     val grown by animateFloatAsState(if (held) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "held")
     val loaded by animateFloatAsState(if (count == 0) 0f else 1f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "there")
@@ -233,20 +236,27 @@ private fun TimeRing(state: LoopState, strip: List<Int>, says: String, onSeek: (
             }
             .pointerInput(count) {
                 if (count < 2) return@pointerInput
-                fun go(p: Offset) {
-                    val degrees = atan2(p.y - size.height / 2f, p.x - size.width / 2f) * 180 / PI.toFloat()
-                    // Beyond either end is still that end; the angles jump on the left.
-                    val along = START - if (degrees < -90) degrees + 360 else degrees
-                    val to = (along / SWEEP * count).toInt().coerceIn(0, count - 1)
-                    if (to != index) { tick(); seek(to) }
-                }
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
+                    var last = index
+                    fun go(p: Offset) {
+                        val degrees = atan2(p.y - size.height / 2f, p.x - size.width / 2f) * 180 / PI.toFloat()
+                        // Beyond either end is still that end; the angles jump on the left.
+                        val to = (START - if (degrees < -90) degrees + 360 else degrees) / SWEEP * count
+                        // It can be felt when another picture is the nearest.
+                        to.toInt().coerceIn(0, count - 1).let { if (it != last) { last = it; tick() } }
+                        scrub(to - 0.5f)
+                    }
                     held = true
-                    go(down.position)
-                    drag(down.id) { it.consume(); go(it.position) }
-                    held = false
+                    // It is over when the finger goes, and when there are more or fewer pictures.
+                    try {
+                        go(down.position)
+                        drag(down.id) { it.consume(); go(it.position) }
+                    } finally {
+                        held = false
+                        release()
+                    }
                 }
             },
     ) {
@@ -268,9 +278,9 @@ private fun TimeRing(state: LoopState, strip: List<Int>, says: String, onSeek: (
             else if (i !in state.loaded) ring(mid, from, -wide, scheme.background.copy(alpha = 0.55f), thick, StrokeCap.Butt)
         }
         // The handle: a bar across, with a gap around it, as on Material's sliders. It grows under the finger.
-        val at = START - (state.index + 0.5f) * cell
-        ring(mid, at + 2.6f, -5.2f, scheme.background, thick + 1, StrokeCap.Butt)
-        val a = at * PI.toFloat() / 180
+        val angle = START - (at() + 0.5f) * cell
+        ring(mid, angle + 2.6f, -5.2f, scheme.background, thick + 1, StrokeCap.Butt)
+        val a = angle * PI.toFloat() / 180
         val half = 9.dp.toPx() + 3.dp.toPx() * grown
         val spoke = Offset(cos(a), sin(a))
         drawLine(scheme.primary, center + spoke * (mid - half), center + spoke * minOf(mid + half, size.minDimension / 2 - 3.dp.toPx()), 4.dp.toPx(), StrokeCap.Round)

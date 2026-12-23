@@ -187,6 +187,35 @@ class RadarPageTest : OnWatch() {
         named("Play").assertIsDisplayed()
     }
 
+    /** On the way from one picture to the next there is something to see as well. In the end it is a real one. */
+    @Test fun betweenThePictures() {
+        radar()
+        val count = engine.slots.size
+        fun at(place: Float) = edge(140 - ((place + 0.5f) * 100 / count).roundToInt(), 14f)
+        compose.onRoot().performTouchInput { down(at(3f)); moveTo(at(6f)); moveTo(at(5.4f)) }
+        compose.waitForIdle()
+        assertEquals(5.4f, app.radar.engine.at.value, 0.2f)
+        assertTrue(app.radar.engine.at.value % 1 != 0f)
+        assertEquals(app.radar.engine.at.value.roundToInt(), engine.index)
+        compose.onRoot().performTouchInput { up() }
+        compose.pass(400)
+        assertEquals(engine.index.toFloat(), app.radar.engine.at.value, 0f)
+    }
+
+    /** The ring may get shorter or longer while a finger rests on it. The loop does not get stuck between two pictures then. */
+    @Test fun theRingChangesUnderTheFinger() {
+        radar()
+        val count = engine.slots.size
+        fun at(place: Float) = edge(140 - ((place + 0.5f) * 100 / count).roundToInt(), 14f)
+        compose.onRoot().performTouchInput { down(at(6f)); moveTo(at(9f)); moveTo(at(8.4f)) }
+        compose.waitForIdle()
+        assertTrue(app.radar.engine.at.value % 1 != 0f)
+        app.radarPrefs { copy(length = LoopLength.SHORT) }
+        compose.until { engine.slots.size.let { it != 0 && it != count } }
+        compose.pass(400)
+        assertEquals(engine.index.toFloat(), app.radar.engine.at.value, 0f)
+    }
+
     @Test fun itPlays() {
         radar()
         val first = engine.index

@@ -259,8 +259,9 @@ private fun TimelineCard(c: Controls, modifier: Modifier) {
     val now = rememberNow(c.app.clock)
     val engine = c.model.engine
     val strip = remember(c.state.edition, c.place) { c.place?.let { engine.along(it.at) }.orEmpty() }
+    val at = engine.at.collectAsStateWithLifecycle()
     Column(modifier) {
-        Timeline(c.state, strip, now, c.app.zone, { if (c.state.playing) engine.pause() else engine.play() }, engine::seek)
+        Timeline(c.state, at::value, strip, now, c.app.zone, { if (c.state.playing) engine.pause() else engine.play() }, engine::seek, engine::scrub, engine::release)
         if (prefs.legend) LegendRow(remember(c.state.scale, prefs.colors, tones, units) { Legend.of(c.state.scale, prefs.colors, tones, units) }, Modifier.padding(top = 6.dp))
     }
 }

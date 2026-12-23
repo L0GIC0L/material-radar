@@ -10,8 +10,10 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,15 +77,21 @@ import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
-/** Play, the time of the picture on show, and a strip to run a finger along. [strip] is what each picture has at the chosen place. */
+/**
+ * Play, the time of the picture on show, and a strip to run a finger along, also from one picture to the next: [at] is
+ * where the loop is by now. [strip] is what each picture has at the chosen place.
+ */
 @Composable
 internal fun Timeline(
     state: LoopState,
+    at: () -> Float,
     strip: List<Int>,
     now: Instant,
     zone: ZoneId,
     onPlay: () -> Unit,
     onSeek: (Int) -> Unit,
+    onScrub: (Float) -> Unit,
+    onRelease: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val (time, sub) = SlotWords.of(state, now, LocalUnits.current, zone)
@@ -99,7 +107,7 @@ internal fun Timeline(
             IconButton({ onSeek(state.index - 1) }, enabled = state.index > 0) { Icon(Icons.Rounded.ChevronLeft, "Earlier picture") }
             IconButton({ onSeek(state.index + 1) }, enabled = state.index < state.slots.lastIndex) { Icon(Icons.Rounded.ChevronRight, "Later picture") }
         }
-        Scrubber(state, strip, zone, "$time, $sub", onSeek, Modifier.padding(top = 6.dp))
+        Scrubber(state, at, strip, zone, "$time, $sub", onSeek, onScrub, onRelease, Modifier.padding(top = 6.dp))
     }
 }
 
@@ -126,7 +134,7 @@ internal fun PlayButton(playing: Boolean, enabled: Boolean, onClick: () -> Unit)
  * a picture that is still being fetched is pale.
  */
 @Composable
-private fun Scrubber(state: LoopState, strip: List<Int>, zone: ZoneId, says: String, onSeek: (Int) -> Unit, modifier: Modifier) {
+private fun Scrubber(state: LoopState, at: () -> Float, strip: List<Int>, zone: ZoneId, says: String, onSeek: (Int) -> Unit, onScrub: (Float) -> Unit, onRelease: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val units = LocalUnits.current
     val tick = rememberTick()
@@ -135,7 +143,8 @@ private fun Scrubber(state: LoopState, strip: List<Int>, zone: ZoneId, says: Str
     val slots = state.slots
     val count = slots.size
     val index by rememberUpdatedState(state.index)
-    val seek by rememberUpdatedState(onSeek)
+    val scrub by rememberUpdatedState(onScrub)
+    val release by rememberUpdatedState(onRelease)
     var held by remember { mutableStateOf(false) }
     val tall by animateFloatAsState(if (held) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "held")
     BoxWithConstraints(
@@ -148,18 +157,27 @@ private fun Scrubber(state: LoopState, strip: List<Int>, zone: ZoneId, says: Str
             }
             .pointerInput(count) {
                 if (count < 2) return@pointerInput
-                fun go(x: Float) {
-                    val to = (x / size.width * count).toInt().coerceIn(0, count - 1)
-                    if (to != index) { tick(); seek(to) }
-                }
-                detectTapGestures(onPress = { held = true; go(it.x); tryAwaitRelease(); held = false })
-            }
-            .pointerInput(count) {
-                if (count < 2) return@pointerInput
-                detectHorizontalDragGestures(onDragStart = { held = true }, onDragEnd = { held = false }, onDragCancel = { held = false }) { change, _ ->
-                    change.consume()
-                    val to = (change.position.x / size.width * count).toInt().coerceIn(0, count - 1)
-                    if (to != index) { tick(); seek(to) }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    var last = index
+                    fun go(x: Float) {
+                        val to = x / size.width * count
+                        // It can be felt when another picture is the nearest.
+                        to.toInt().coerceIn(0, count - 1).let { if (it != last) { last = it; tick() } }
+                        scrub(to - 0.5f)
+                    }
+                    held = true
+                    // It is over when the finger goes, when something this lies in takes it to scroll, and when there are more or fewer pictures.
+                    try {
+                        go(down.position.x)
+                        awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ -> change.consume(); go(change.position.x) }?.let { start ->
+                            horizontalDrag(start.id) { it.consume(); go(it.position.x) }
+                        }
+                    } finally {
+                        held = false
+                        release()
+                    }
                 }
             },
     ) {
@@ -205,7 +223,7 @@ private fun Scrubber(state: LoopState, strip: List<Int>, zone: ZoneId, says: Str
                 drawText(text, topLeft = Offset((x - text.size.width / 2).coerceIn(0f, size.width - text.size.width), top + high + 9.dp.toPx()))
             }
             // The handle: a bar with a gap around it, as on Material's sliders. It grows under the finger.
-            val x = (state.index + 0.5f) * cell
+            val x = (at() + 0.5f) * cell
             val w = 4.dp.toPx()
             val h = high + 12.dp.toPx() + tall * 6.dp.toPx()
             val y = top + high / 2 - h / 2

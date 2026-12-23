@@ -1,5 +1,8 @@
+The storms glide:
+- The radar no longer jumps from picture to picture. It works out how the storms move and draws what lies in between, 30 times a second.
+
 The weather on your watch:
-- Sends the weather of your places to Gadgetbridge after every update, for the watches and bands it looks after. Switch it on in the settings, under "Updates and alerts".
-- For watches with Wear OS there is an app of its own now, with the radar, tiles and complications. It needs no phone, and is on GitHub beside this one.
+- For Wear OS there is an app of its own with radar, tiles and complications, on GitHub beside this one.
+- Other watches and bands get the weather through Gadgetbridge. Switch it on in the settings, under "Updates and alerts".
 
 The radar no longer calls a place dry that its picture does not show.

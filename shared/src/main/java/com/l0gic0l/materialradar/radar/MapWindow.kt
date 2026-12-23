@@ -47,6 +47,28 @@ data class MapWindow(val zoom: Int, val x: Int, val y: Int, val width: Int, val 
         return if (px < width && py in 0 until height) py * width + px else -1
     }
 
+    /** Where [other], which is not finer than this, begins in the rows of this one, in its pixels. Around the date line the same place has two numbers. */
+    fun leftOf(other: MapWindow): Int = ((other.x shl zoom - other.zoom) - x).let { it - Math.floorDiv(it + world / 2, world) * world }
+
+    /** What this one and [other] both show, in pixels of the coarser one, or null when they lie apart. */
+    fun common(other: MapWindow): MapWindow? {
+        val level = minOf(zoom, other.zoom)
+        // Pixels that are only partly inside do not count.
+        fun MapWindow.whole(from: Int, size: Int) = (1 shl zoom - level).let { -Math.floorDiv(-from, it) to Math.floorDiv(from + size, it) }
+        val (x0, x1) = whole(x, width)
+        val (y0, y1) = whole(y, height)
+        val (ox0, ox1) = other.whole(other.x, other.width)
+        val (oy0, oy1) = other.whole(other.y, other.height)
+        // Around the date line the same place has two numbers.
+        val world = 256 shl level
+        val shift = -Math.floorDiv(ox0 - x0 + world / 2, world) * world
+        val west = maxOf(x0, ox0 + shift)
+        val east = minOf(x1, ox1 + shift)
+        val north = maxOf(y0, oy0)
+        val south = minOf(y1, oy1)
+        return if (east > west && south > north) MapWindow(level, west, north, east - west, south - north) else null
+    }
+
     /** Whether all of [view] lies inside. */
     fun covers(view: Viewport): Boolean {
         val scale = 2.0.pow(zoom - 1 - view.zoom)

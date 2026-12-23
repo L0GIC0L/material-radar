@@ -37,8 +37,8 @@ open class AppModel(
 ) : ViewModel(scope) {
     val radar = RadarModel(web, viewModelScope, weather, compute) { clock().epochSecond }
 
-    /** A radar of its own for a small map, that lives as long as [scope]. It plays slowly, as it has few pictures. */
-    fun smallRadar(scope: CoroutineScope) = RadarEngine(web, scope, compute, pace = 3f) { clock().epochSecond }
+    /** A radar of its own for a small map, that lives as long as [scope]. However fast the large one is, this one takes its time. */
+    fun smallRadar(scope: CoroutineScope) = RadarEngine(web, scope, compute, pace = 6f) { clock().epochSecond }
 
     val mayLocate get() = locator.allowed
     val mayFollow get() = locator.allowedInBackground

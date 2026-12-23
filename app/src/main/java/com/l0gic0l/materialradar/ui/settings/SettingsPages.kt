@@ -57,6 +57,7 @@ import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.SettingsInputAntenna
 import androidx.compose.material.icons.rounded.ShowChart
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Style
@@ -298,8 +299,9 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, versi
                 group("Loop") {
                     choice("Past", Icons.Rounded.History, LoopLength.entries, r.length, LoopLength::label) { copy(radar = r.copy(length = it)) }
                     choice("Radar forecast", Icons.Rounded.FastForward, LookAhead.entries, r.ahead, LookAhead::label, "From NOAA's HRRR model, where it covers the map") { copy(radar = r.copy(ahead = it)) }
-                    choice("A picture every", Icons.Rounded.Timelapse, LoopStep.entries, r.step, LoopStep::label, "More pictures move more smoothly and load longer") { copy(radar = r.copy(step = it)) }
+                    choice("A picture every", Icons.Rounded.Timelapse, LoopStep.entries, r.step, LoopStep::label, "With more of them it is closer to what happened, and loads longer") { copy(radar = r.copy(step = it)) }
                     choice("Loop speed", Icons.Rounded.Speed, LoopSpeed.entries, r.speed, LoopSpeed::label) { copy(radar = r.copy(speed = it)) }
+                    switch("Smooth motion", "Moves the storms from one picture to the next, thirty times a second", Icons.Rounded.SlowMotionVideo, r.glide) { copy(radar = r.copy(glide = it)) }
                     switch("Play by itself", "When the radar opens", Icons.Rounded.PlayCircle, r.autoPlay) { copy(radar = r.copy(autoPlay = it)) }
                 },
                 group("On the map") {

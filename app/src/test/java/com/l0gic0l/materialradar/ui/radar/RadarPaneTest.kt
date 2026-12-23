@@ -3,6 +3,7 @@ package com.l0gic0l.materialradar.ui.radar
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
@@ -103,6 +104,40 @@ class RadarPaneTest {
         assertFalse(app.radar.engine.state.value.playing)
     }
 
+    /** A finger goes through the time between the pictures as well, but leaves a real one behind. */
+    @Test fun aFingerOnTheTimeline() {
+        open()
+        val engine = app.radar.engine
+        val timeline = compose.onNodeWithContentDescription("Time of the picture")
+        val count = engine.state.value.slots.size
+        timeline.performTouchInput { down(Offset(width * 3.5f / count, centerY)); moveTo(Offset(width * 5f / count, centerY)); moveTo(Offset(width * 6.3f / count, centerY)) }
+        compose.waitForIdle()
+        assertEquals(5.8f, engine.at.value, 0.02f)
+        assertEquals("the nearest", 6, engine.state.value.index)
+        shot("timeline_between")
+        timeline.performTouchInput { up() }
+        compose.pass(400)
+        assertEquals(6f, engine.at.value, 0f)
+        timeline.performTouchInput { click(Offset(width * 2.2f / count, centerY)) }
+        compose.pass(400)
+        assertEquals("a touch is enough", 2f, engine.at.value, 0f)
+    }
+
+    /** The timeline may get shorter or longer while a finger rests on it. The loop does not get stuck between two pictures then. */
+    @Test fun theTimelineChangesUnderTheFinger() {
+        open()
+        val engine = app.radar.engine
+        val timeline = compose.onNodeWithContentDescription("Time of the picture")
+        val count = engine.state.value.slots.size
+        timeline.performTouchInput { down(Offset(width * 6.5f / count, centerY)); moveTo(Offset(width * 8f / count, centerY)); moveTo(Offset(width * 9.3f / count, centerY)) }
+        compose.waitForIdle()
+        assertTrue(engine.at.value % 1 != 0f)
+        app.radarPrefs { copy(length = LoopLength.SHORT) }
+        compose.until { engine.state.value.slots.size.let { it != 0 && it != count } }
+        compose.pass(400)
+        assertEquals(engine.state.value.index.toFloat(), engine.at.value, 0f)
+    }
+
     @Test fun phoneLight() {
         open(UiPrefs(theme = ThemeMode.LIGHT, dynamicColor = false, radar = still))
         shot("phone_light")
@@ -126,6 +161,8 @@ class RadarPaneTest {
         compose.onNodeWithText("Loop").performClick()
         compose.waitForIdle()
         shot("layers_loop")
+        compose.onNodeWithText("Smooth motion").performScrollTo().performClick()
+        assertFalse(app.weather.state.value.prefs.radar.glide)
         compose.onNodeWithContentDescription("Close").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Storm tracks").assertDoesNotExist()

@@ -40,7 +40,8 @@ or later, `material-radar-wear.apk` for watches with Wear OS 3 or later
 | --- | --- |
 | **Pictures** | NOAA's MRMS mosaic every two minutes for the US with Alaska, Hawaii, Puerto Rico and Guam; RainViewer for the rest of the world. Rain and snow, reflectivity, composite or storm tops. |
 | **Up close** | Zoomed in, the nearest NEXRAD station adds what it sees, at 250 meters instead of a kilometer. The mosaic fills in whatever the station misses. |
-| **Loop** | 30 minutes to 2 hours back, and up to 18 hours ahead from NOAA's HRRR model. Drag along the timeline to any picture. |
+| **Loop** | 30 minutes to 2 hours back, and up to 18 hours ahead from NOAA's HRRR model. Drag along the timeline to any moment. |
+| **Movement** | The storms glide instead of jumping: from one picture to the next the app works out where every part of them is going, and draws what lies in between, 30 times a second. Stopped, it always shows a real picture. |
 | **One station** | Every NEXRAD station up close, with the wind inside the storm. |
 | **Past storms** | Two hours of radar from any day since November 2010, with the warnings of the time, and a list of storms to remember. |
 | **On the map** | Warnings and watches, all alerts, storm tracks with arrival times, lightning, wind as moving particles, storm reports, the severe weather outlook, fronts, hurricanes, wildfires, earthquakes, airport temperatures, areas for pilots, radar stations, day and night. |
@@ -58,7 +59,7 @@ or later, `material-radar-wear.apk` for watches with Wear OS 3 or later
 The app for Wear OS works by itself: it needs neither the phone nor Google's services.
 
 - The weather under the same living sky, a page for each place: the rain of the next two hours, 48 hours, two weeks, warnings and details.
-- The radar out to the round edge, with its loop along the rim. A finger moves the map, the crown zooms, and holding a point asks what is there.
+- The radar out to the round edge, gliding like the one on the phone, with its loop along the rim. A finger moves the map, the crown zooms, and holding a point asks what is there.
 - Three tiles: the weather, the next days, and the radar.
 - Four complications for the watch face: temperature, rain, UV index and wind.
 

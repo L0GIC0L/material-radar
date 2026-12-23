@@ -3,6 +3,7 @@ package com.l0gic0l.materialradar.wear.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -68,6 +69,7 @@ internal fun LayersPage(app: AppModel, ways: Ways) {
     ListPage {
         title("Layers")
         choices(Choices.RADAR, prefs, units, face, ways)
+        switch("Smooth motion", "Between the pictures", prefs.radar.glide, Icons.Rounded.SlowMotionVideo) { on -> app.radarPrefs { copy(glide = on) } }
         switch("Play by itself", "As soon as it has loaded", prefs.radar.autoPlay, Icons.Rounded.PlayCircle) { on -> app.radarPrefs { copy(autoPlay = on) } }
         title("On the map")
         for (o in OVERLAYS) switch(o.label, o.note, o in prefs.radar.overlays) { on -> app.radarPrefs { copy(overlays = if (on) overlays + o else overlays - o) } }

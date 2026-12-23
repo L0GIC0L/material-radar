@@ -218,9 +218,6 @@ class RadarEngineTest {
         engine.seek(s.slots.lastIndex)
         wait(1)
         assertEquals("the model is coarser than the map, but not its picture", 7, screen.layers[Layer.RADAR]!!.zoom)
-        engine.configure(RadarPrefs(autoPlay = false, ahead = LookAhead.SHORT, smooth = false), Tones(0, 0, 0, dark = true))
-        wait(1)
-        assertEquals("unless someone wants to see its squares", 6, screen.layers[Layer.RADAR]!!.zoom)
 
         web.down += "hrrr"
         engine.look(Viewport(LatLon(33.0, -97.0), 6.0, 300f, 400f))

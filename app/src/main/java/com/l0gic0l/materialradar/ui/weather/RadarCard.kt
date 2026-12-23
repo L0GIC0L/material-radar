@@ -1,6 +1,9 @@
 package com.l0gic0l.materialradar.ui.weather
 
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,6 +49,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.createBitmap
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.l0gic0l.materialradar.data.LookAhead
 import com.l0gic0l.materialradar.data.LoopLength
@@ -92,9 +96,19 @@ private object Stills {
 @Stable
 private class CardScreen : Screen {
     var picture by mutableStateOf<Pair<ImageBitmap, MapWindow>?>(null)
+        private set
+
+    /** Taken in turns, so that the one on the screen is left alone while the next is written. */
+    private val copies = arrayOfNulls<Bitmap>(2)
+    private val over = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC) }
 
     override fun show(layer: Layer, picture: Bitmap?, window: MapWindow?) {
-        if (layer == Layer.RADAR) this.picture = if (picture == null || window == null) null else picture.copy(Bitmap.Config.ARGB_8888, false).asImageBitmap() to window
+        if (layer != Layer.RADAR) return
+        if (picture == null || window == null) { this.picture = null; return }
+        copies.reverse()
+        val copy = copies[0]?.takeIf { it.width == picture.width && it.height == picture.height } ?: createBitmap(picture.width, picture.height).also { copies[0] = it }
+        android.graphics.Canvas(copy).drawBitmap(picture, 0f, 0f, over)
+        this.picture = copy.asImageBitmap() to window
     }
 }
 

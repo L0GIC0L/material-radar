@@ -74,13 +74,12 @@ class PainterTest {
     @Test fun aPixelForEachDpWhereverTheDataIsCoarser() {
         val view = Viewport(LatLon(40.0, -90.0), 7.0, 411f, 800f)
         val own = MapWindow.around(view, 3..6, 256)
-        val rain = Frame(ByteArray(0), own, Scale.TYPED)
-        val window = Painter.window(rain, view, smooth = true)
+        val window = Painter.window(own, Scale.TYPED, view, smooth = true)
         assertEquals(8, window.zoom)
         assertTrue(window.covers(view) && window.width * window.height <= MapWindow.MOST_PIXELS * 1.2)
-        assertSame("squares, for whoever wants to see them", own, Painter.window(rain, view, smooth = false))
-        assertSame("wind towards and away side by side is not calm in between", own, Painter.window(Frame(ByteArray(0), own, Scale.KNOTS), view, smooth = true))
+        assertSame("squares, for whoever wants to see them", own, Painter.window(own, Scale.TYPED, view, smooth = false))
+        assertSame("wind towards and away side by side is not calm in between", own, Painter.window(own, Scale.KNOTS, view, smooth = true))
         val near = MapWindow.around(view, 3..8, 64)
-        assertSame("fine enough already", near, Painter.window(Frame(ByteArray(0), near, Scale.TYPED), view, smooth = true))
+        assertSame("fine enough already", near, Painter.window(near, Scale.TYPED, view, smooth = true))
     }
 }

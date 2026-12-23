@@ -28,7 +28,10 @@ import com.l0gic0l.materialradar.radar.Marks
 import com.l0gic0l.materialradar.radar.Screen
 import com.l0gic0l.materialradar.radar.Viewport
 import kotlin.coroutines.resume
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -66,9 +69,12 @@ class LibreMap(context: Context, private val keeps: Boolean = false) : MapHost {
         }
         var map by remember { mutableStateOf<MapLibreMap?>(null) }
         var style by remember { mutableStateOf<Style?>(null) }
+        // The last frame that was drawn, until someone has asked for it.
+        val frames = remember { Channel<Unit>(Channel.CONFLATED) }
 
         Living(view, visible)
         DisposableEffect(view) {
+            view.addOnDidFinishRenderingFrameListener(MapView.OnDidFinishRenderingFrameListener { _, _, _ -> frames.trySend(Unit) })
             view.getMapAsync { m ->
                 m.addOnCameraMoveListener { state.moved(m.eye()) }
                 m.addOnCameraIdleListener { state.moved(m.eye()); state.rested() }
@@ -89,7 +95,7 @@ class LibreMap(context: Context, private val keeps: Boolean = false) : MapHost {
             state.onScreen(null)
             m.setStyle(Style.Builder().fromJson(state.style)) { s ->
                 style = s
-                state.onScreen(LibreScreen(s, state))
+                state.onScreen(LibreScreen(s, state, frames))
             }
         }
         LaunchedEffect(map, state.turns) { map?.uiSettings?.isRotateGesturesEnabled = state.turns; if (!state.turns) map?.takeIf { it.cameraPosition.bearing != 0.0 }?.let { state.north() } }
@@ -169,11 +175,23 @@ private fun look(layer: Layer, state: MapState) = arrayOf(
 )
 
 /** Paints the pictures of the radar on the map, right below the roads. MapLibre copies a picture as it takes it. */
-private class LibreScreen(private val style: Style, private val state: MapState) : Screen {
+private class LibreScreen(private val style: Style, private val state: MapState, private val frames: ReceiveChannel<Unit>) : Screen {
     private val windows = mutableMapOf<Layer, MapWindow>()
+
+    /** Whether something was changed that no frame has shown so far. */
+    private var changed = false
+
+    /** While the map is out of sight it draws nothing, and nobody should wait for it for long. */
+    override suspend fun drawn() {
+        if (changed) withTimeoutOrNull(PATIENCE) { frames.receive() }
+        changed = false
+    }
 
     override fun show(layer: Layer, picture: Bitmap?, window: MapWindow?) {
         if (!style.isFullyLoaded && style.getLayer(BaseMap.ROADS) == null) return
+        // What was drawn until now is without this.
+        frames.tryReceive()
+        changed = true
         if (picture == null || window == null) {
             style.getLayer(layer.id)?.setProperties(PropertyFactory.visibility(Property.NONE))
             return
@@ -192,4 +210,6 @@ private class LibreScreen(private val style: Style, private val state: MapState)
     }
 
     private fun quad(w: MapWindow) = LatLngQuad(LatLng(w.north, w.west), LatLng(w.north, w.east), LatLng(w.south, w.east), LatLng(w.south, w.west))
+
+    private companion object { const val PATIENCE = 200L }
 }

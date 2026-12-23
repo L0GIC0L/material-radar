@@ -116,7 +116,7 @@ internal enum class Choices(val title: String, val icon: ImageVector, val note: 
     CLOUDS("Clouds", Icons.Rounded.SatelliteAlt, "Seen from space, under the radar", list = { radar(SatelliteKind.entries, { it.label }, { satellite }, { copy(satellite = it) }) }),
     PAST("Past", Icons.Rounded.History, list = { radar(LoopLength.entries, { it.label }, { length }, { copy(length = it) }) }),
     AHEAD("Forecast", Icons.Rounded.FastForward, "The United States only", list = { radar(LookAhead.entries, { it.label }, { ahead }, { copy(ahead = it) }) }),
-    STEP("A picture every", Icons.Rounded.Timelapse, "More pictures move more smoothly and take longer to load", list = { radar(LoopStep.entries, { it.label }, { step }, { copy(step = it) }) }),
+    STEP("A picture every", Icons.Rounded.Timelapse, "With more of them it is closer to what happened, and loads longer", list = { radar(LoopStep.entries, { it.label }, { step }, { copy(step = it) }) }),
     SPEED("Speed", Icons.Rounded.Speed, list = { radar(LoopSpeed.entries, { it.label }, { speed }, { copy(speed = it) }) });
 
     /** [face] says whether the watch gives away the colors of its face. */

@@ -26,6 +26,20 @@ object Loop {
         return after.filter { (it.time - after.first().time) % step == 0L }.map { Slot(it, true) }
     }
 
+    /** The time at a place on the timeline, also between two slots. */
+    fun time(slots: List<Slot>, at: Float): Double {
+        val i = at.toInt().coerceIn(slots.indices)
+        val from = slots[i].time
+        return from + (at.toDouble() - i) * ((slots.getOrNull(i + 1)?.time ?: from) - from)
+    }
+
+    /** The place on the timeline that belongs to a [time]. */
+    fun place(slots: List<Slot>, time: Double): Float {
+        val i = slots.indexOfLast { it.time <= time }
+        if (i < 0 || i == slots.lastIndex) return maxOf(i, 0).toFloat()
+        return (i + (time - slots[i].time) / (slots[i + 1].time - slots[i].time)).toFloat()
+    }
+
     /** The one nearest to [time], unless it is more than [most] seconds away. */
     fun nearest(moments: List<Moment>, time: Long, most: Long): Moment? = moments.minByOrNull { abs(it.time - time) }?.takeIf { abs(it.time - time) <= most }
 }

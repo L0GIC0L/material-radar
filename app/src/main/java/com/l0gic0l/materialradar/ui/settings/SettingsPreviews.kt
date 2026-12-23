@@ -74,9 +74,11 @@ import com.l0gic0l.materialradar.data.RadarPrefs
 import com.l0gic0l.materialradar.data.ScreenTransition
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.radar.Frame
+import com.l0gic0l.materialradar.radar.Glide
 import com.l0gic0l.materialradar.radar.Kind
 import com.l0gic0l.materialradar.radar.Legend
 import com.l0gic0l.materialradar.radar.MapWindow
+import com.l0gic0l.materialradar.radar.Motion
 import com.l0gic0l.materialradar.radar.Painter
 import com.l0gic0l.materialradar.radar.RadarPalette
 import com.l0gic0l.materialradar.radar.Scale
@@ -291,18 +293,18 @@ internal fun RadarPreview(prefs: RadarPrefs) {
     val tones = radarTones()
     val units = LocalUnits.current
     val map = mapColors(prefs.map)
-    val frames = remember(prefs.colors, tones, prefs.hideWeak, prefs.smooth) {
-        val lut = RadarPalette.of(prefs.colors, Scale.TYPED, tones, prefs.hideWeak)
-        val out = IntArray(SampleStorm.WIDTH * SampleStorm.HEIGHT)
-        SampleStorm.frames.map { f -> Painter.paint(f, lut, prefs.smooth, out); Bitmap.createBitmap(out, SampleStorm.WIDTH, SampleStorm.HEIGHT, Bitmap.Config.ARGB_8888).asImageBitmap() }
-    }
+    val shades = remember(prefs.colors, tones, prefs.hideWeak) { Painter.shades(RadarPalette.of(prefs.colors, Scale.TYPED, tones, prefs.hideWeak), Scale.TYPED) }
+    val sheets = remember(prefs.hideWeak, prefs.smooth) { SampleStorm.frames.map { Painter.sheet(it, it.window, prefs.smooth, prefs.hideWeak) } }
+    val out = remember { IntArray(SampleStorm.WIDTH * SampleStorm.HEIGHT) }
     val seconds = rememberSeconds(decorativeMotion())
     PreviewCard(Modifier.clearAndSetSemantics {}) {
         Column {
             Canvas(Modifier.fillMaxWidth().height(158.dp).clipToBounds()) {
                 miniature(prefs.map, map)
-                val i = (seconds.floatValue * prefs.speed.framesPerSecond + SampleStorm.BEST).toInt() % frames.size
-                drawImage(frames[i], dstSize = IntSize(size.width.toInt(), size.height.toInt()), alpha = prefs.opacity / 100f, filterQuality = if (prefs.smooth) FilterQuality.Low else FilterQuality.None)
+                val at = (seconds.floatValue * prefs.speed.pace + SampleStorm.BEST) % sheets.size
+                val i = at.toInt()
+                if (prefs.glide && i < sheets.lastIndex) Glide(sheets[i], sheets[i + 1], SampleStorm.motions[i], at - i).paint(shades, out) else Painter.paint(sheets[i], shades, out)
+                drawImage(Bitmap.createBitmap(out, SampleStorm.WIDTH, SampleStorm.HEIGHT, Bitmap.Config.ARGB_8888).asImageBitmap(), dstSize = IntSize(size.width.toInt(), size.height.toInt()), alpha = prefs.opacity / 100f, filterQuality = if (prefs.smooth) FilterQuality.Low else FilterQuality.None)
             }
             if (prefs.legend) LegendRow(remember(prefs.colors, tones, units) { Legend.of(Scale.TYPED, prefs.colors, tones, units) }, Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
         }
@@ -330,6 +332,8 @@ private object SampleStorm {
             }, window, Scale.TYPED)
         }
     }
+
+    val motions by lazy { frames.zipWithNext { a, b -> Motion.between(a, b) } }
 
     private fun dbz(x: Float, y: Float, t: Float): Float {
         // Where the front of the line is at this height.

@@ -1,6 +1,7 @@
 package com.l0gic0l.materialradar.radar
 
 import android.graphics.Bitmap
+import com.l0gic0l.materialradar.core.Mercator
 import com.l0gic0l.materialradar.data.Web
 import com.l0gic0l.materialradar.data.WebError
 import java.io.ByteArrayOutputStream
@@ -21,6 +22,15 @@ class FakeRadar(private val now: () -> Long) : Web {
 
     /** 30 dBZ of rain on NOAA's scale. */
     var noaa = 0xFF0B880F.toInt()
+
+    /**
+     * When a lone storm is over Pittsburgh, instead of the same rain all over the world. It goes east by [PACE] pixels
+     * of level 7 in five minutes, and so do the clouds and the forecast.
+     */
+    var storm: Long? = null
+
+    /** By how many of those pixels the forecast has the storm too far south. */
+    var astray = 0.0
 
     /** 36 dBZ, which is what each single station sees. */
     private val station by lazy { Keys.noaa.colorOf(Scales.dbz(36.0).toInt() and 0xFF) or (0xFF shl 24) }
@@ -45,6 +55,7 @@ class FakeRadar(private val now: () -> Long) : Web {
         }
         if (text != null) return text.encodeToByteArray()
         synchronized(pictures) { pictures += url }
+        storm?.let { over -> stormy(url, over)?.let { return it } }
         return when {
             "pcpn_typ" in url -> png(size("width"), size("height"), 0xFF0450A4.toInt())
             "_sr_bref" in url -> png(size("width"), size("height"), station)
@@ -56,9 +67,48 @@ class FakeRadar(private val now: () -> Long) : Web {
         }
     }
 
+    /** The storm as the picture at [url] has it, if that is one that shows storms. */
+    private fun stormy(url: String, over: Long): ByteArray? {
+        val tile = Regex("-F(\\d+)-0/(\\d+)/(\\d+)/(\\d+)").find(url)?.groupValues?.drop(1)?.map { it.toInt() }
+        val size: Int
+        val high: Int
+        val west: Double
+        val north: Double
+        val wide: Double
+        val time: Long
+        if (tile != null) {
+            size = 256
+            high = 256
+            wide = 1.0 / (1 shl tile[1])
+            west = tile[2] * wide
+            north = tile[3] * wide
+            time = now() / 3600 * 3600 - 3600 + tile[0] * 60
+        } else {
+            if ("_qcd" !in url && "satellite" !in url) return null
+            fun number(name: String) = Regex("[?&]$name=(\\d+)").find(url)!!.groupValues[1].toInt()
+            val box = url.substringAfter("bbox=").substringBefore('&').split(',').map { (it.toDouble() / Mercator.HALF + 1) / 2 }
+            size = number("width")
+            high = number("height")
+            west = box[0]
+            north = 1 - box[3]
+            wide = box[2] - box[0]
+            time = Instant.parse(url.substringAfter("time=").substringBefore('&')).epochSecond
+        }
+        val color = when { tile != null -> Keys.hrrrType.colorOf(Scales.typed(Kind.RAIN, 45.0).toInt() and 0xFF); "satellite" in url -> 0xE0E0E0; else -> Keys.noaa.colorOf(Scales.dbz(45.0).toInt() and 0xFF) }
+        val b = Bitmap.createBitmap(size, high, Bitmap.Config.ARGB_8888).apply { eraseColor(if ("satellite" in url) 0xFF101010.toInt() else 0) }
+        val px = size / wide
+        val x = (Mercator.x(-80.0) + (time - over) / 300.0 * PACE / (256 shl 7) - west) * px
+        val y = (Mercator.y(40.44) + (if (tile != null) astray else 0.0) / (256 shl 7) - north) * px
+        android.graphics.Canvas(b).drawCircle(x.toFloat(), y.toFloat(), (WIDE / (256 shl 7) * px).toFloat(), android.graphics.Paint().apply { isAntiAlias = false; this.color = color or (0xFF shl 24) })
+        return ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    }
+
     fun count(part: String) = synchronized(pictures) { pictures.count { part in it } }
 
     companion object {
+        /** How far the storm goes in five minutes, and how far it reaches, in pixels of level 7. */
+        const val PACE = 8.0
+        const val WIDE = 24.0
         private val made = mutableMapOf<Triple<Int, Int, Int>, ByteArray>()
         fun png(width: Int, height: Int, color: Int): ByteArray = synchronized(made) {
             made.getOrPut(Triple(width, height, color)) {

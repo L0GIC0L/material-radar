@@ -37,12 +37,13 @@ enum class Overlay(val label: String, val note: String) {
 
 enum class LoopLength(val label: String, val minutes: Int) { SHORT("30 min", 30), HOUR("1 h", 60), TWO("2 h", 120) }
 
-/** Minutes between frames; more frames move more smoothly and load longer. */
+/** Minutes between frames; with more of them a loop is closer to what happened, and loads longer. */
 enum class LoopStep(val label: String, val minutes: Int) { FINE("2 min", 2), NORMAL("5 min", 5), COARSE("10 min", 10) }
 
 enum class LookAhead(val label: String, val hours: Int) { OFF("Off", 0), SHORT("3 h", 3), MEDIUM("6 h", 6), LONG("18 h", 18) }
 
-enum class LoopSpeed(val label: String, val framesPerSecond: Float) { SLOW("Slow", 5f), NORMAL("Normal", 9f), FAST("Fast", 16f) }
+/** How many steps of five minutes go by in a second. */
+enum class LoopSpeed(val label: String, val pace: Float) { SLOW("Slow", 3f), NORMAL("Normal", 6f), FAST("Fast", 12f) }
 
 @Serializable
 data class RadarPrefs(
@@ -61,6 +62,8 @@ data class RadarPrefs(
     val step: LoopStep = LoopStep.NORMAL,
     val ahead: LookAhead = LookAhead.MEDIUM,
     val speed: LoopSpeed = LoopSpeed.NORMAL,
+    /** Moves storms from one picture to the next, instead of hopping between the two. */
+    val glide: Boolean = true,
     val autoPlay: Boolean = true,
     val satellite: SatelliteKind = SatelliteKind.OFF,
     val overlays: Set<Overlay> = setOf(Overlay.WARNINGS),

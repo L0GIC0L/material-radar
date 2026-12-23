@@ -182,11 +182,12 @@ private fun LoopChoices(prefs: RadarPrefs, onChange: (RadarPrefs.() -> RadarPref
     ConnectedChoice(LoopLength.entries.map { it.label }, prefs.length.ordinal) { onChange { copy(length = LoopLength.entries[it]) } }
     PanelTitle("Forecast", "From NOAA's HRRR model, where it covers the map")
     ConnectedChoice(LookAhead.entries.map { it.label }, prefs.ahead.ordinal) { onChange { copy(ahead = LookAhead.entries[it]) } }
-    PanelTitle("A picture every", "More pictures move more smoothly and load longer")
+    PanelTitle("A picture every", "With more of them it is closer to what happened, and loads longer")
     ConnectedChoice(LoopStep.entries.map { it.label }, prefs.step.ordinal) { onChange { copy(step = LoopStep.entries[it]) } }
     PanelTitle("Speed")
     ConnectedChoice(LoopSpeed.entries.map { it.label }, prefs.speed.ordinal) { onChange { copy(speed = LoopSpeed.entries[it]) } }
     Spacer(Modifier.height(12.dp))
+    Toggle("Smooth motion", prefs.glide) { onChange { copy(glide = it) } }
     Toggle("Play by itself", prefs.autoPlay) { onChange { copy(autoPlay = it) } }
 }
 
