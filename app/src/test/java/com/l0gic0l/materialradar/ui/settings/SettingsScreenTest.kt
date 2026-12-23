@@ -41,7 +41,7 @@ import com.l0gic0l.materialradar.data.AlertLevel
 import com.l0gic0l.materialradar.data.Corners
 import com.l0gic0l.materialradar.data.LookPreset
 import com.l0gic0l.materialradar.data.UiPrefs
-import com.l0gic0l.materialradar.ui.AppModel
+import com.l0gic0l.materialradar.ui.PhoneModel
 import com.l0gic0l.materialradar.ui.GADGETBRIDGE
 import com.l0gic0l.materialradar.ui.Stage
 import com.l0gic0l.materialradar.ui.home
@@ -72,7 +72,7 @@ class SettingsScreenTest {
     @get:Rule val compose = createComposeRule()
     @get:Rule val folder = TemporaryFolder()
 
-    private lateinit var app: AppModel
+    private lateinit var app: PhoneModel
     private val prefs get() = app.weather.state.value.prefs
 
     /** What Android's dialogs and file pickers answer, as there are none here. */

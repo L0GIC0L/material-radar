@@ -32,6 +32,17 @@ class SlotWordsTest {
         assertEquals("No radar" to "It tries again by itself", SlotWords.of(LoopState(problem = Problem.OFFLINE), now, units, zone))
     }
 
+    @Test fun briefWords() {
+        fun brief(index: Int) = SlotWords.of(LoopState(slots = slots, index = index, newest = 12), now, units, zone, brief = true).second
+        assertEquals("Live, 3 min old", brief(12))
+        assertEquals("35 min ago", brief(5))
+        assertEquals("Forecast, in 30 min", brief(15))
+        assertEquals("Forecast, in 1 h", brief(17))
+        assertEquals("Forecast, in 1½ h", brief(19))
+        assertEquals("to the nearest half hour", "Forecast, in 4½ h", brief(31))
+        assertEquals("Forecast, in 5 h", brief(33))
+    }
+
     @Test fun ticks() {
         val t = SlotWords.ticks(slots, 12, units, zone, 6)
         assertEquals("Now", t.first { it.first == 12 }.second)

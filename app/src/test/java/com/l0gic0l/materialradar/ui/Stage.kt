@@ -10,9 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.test.core.app.ApplicationProvider
 import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.data.Place
-import com.l0gic0l.materialradar.data.Store
 import com.l0gic0l.materialradar.data.UiPrefs
-import com.l0gic0l.materialradar.data.Weather
 import com.l0gic0l.materialradar.data.Web
 import com.l0gic0l.materialradar.map.LocalMapHost
 import com.l0gic0l.materialradar.map.MapHost
@@ -42,15 +40,12 @@ fun pretendApp(id: String, name: String, action: String = GadgetWeather.ACTION) 
 }
 
 /** The whole app on recorded data, at the time of the recordings. */
-fun modelOf(folder: File, prefs: UiPrefs = UiPrefs(dynamicColor = false), web: Web? = null, places: List<Place> = listOf(home, away, far), at: Instant = Fixtures.recorded, clock: () -> Instant = { at }): AppModel {
+fun modelOf(folder: File, prefs: UiPrefs = UiPrefs(dynamicColor = false), web: Web? = null, places: List<Place> = listOf(home, away, far), at: Instant = Fixtures.recorded, clock: () -> Instant = { at }): PhoneModel {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val source = web ?: StormWeb { clock().epochSecond }
-    val weather = Weather(source, Store(folder), scope, Dispatchers.Main.immediate, clock)
-    weather.setPrefs { prefs }
-    places.forEach(weather::addPlace)
-    places.firstOrNull()?.let { weather.select(it.id) }
+    val weather = weatherOf(folder, prefs, source, places, scope, clock)
     val gadgets = Gadgets(ApplicationProvider.getApplicationContext(), weather, Dispatchers.Main.immediate, clock)
-    return AppModel(source, weather, StandInLocator(), gadgets, scope, Dispatchers.Main.immediate, clock, Fixtures.zone)
+    return PhoneModel(source, weather, StandInLocator(), gadgets, scope, Dispatchers.Main.immediate, clock, Fixtures.zone)
 }
 
 /** The theme, the fold and the stand-in map around [content], as the app sets them up. */

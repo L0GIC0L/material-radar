@@ -13,13 +13,13 @@ import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.l0gic0l.materialradar.map.LibreMap
-import com.l0gic0l.materialradar.ui.AppModel
 import com.l0gic0l.materialradar.ui.Opening
+import com.l0gic0l.materialradar.ui.PhoneModel
 import com.l0gic0l.materialradar.ui.Shell
 import com.l0gic0l.materialradar.ui.motion.AnimationSpeed
 
 class MainActivity : ComponentActivity() {
-    private val model by viewModels<AppModel> { viewModelFactory { initializer { RadarApp.of(this@MainActivity).run { AppModel(web, weather, locator, gadgets) } } } }
+    private val model by viewModels<PhoneModel> { viewModelFactory { initializer { RadarApp.of(this@MainActivity).run { PhoneModel(web, weather, locator, gadgets) } } } }
     private val opening = mutableStateOf<Opening?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {

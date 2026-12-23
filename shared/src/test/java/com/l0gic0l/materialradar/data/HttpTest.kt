@@ -65,4 +65,9 @@ class HttpTest {
         job.cancelAndJoin()
         assertTrue((System.nanoTime() - start) < 2_000_000_000L)
     }
+
+    @Test fun takesNoMoreRoomThanItIsGiven() {
+        assertEquals(48L shl 20, Http(folder.newFolder(), room = 48L shl 20).client.cache!!.maxSize())
+        assertEquals("on a phone", 160L shl 20, http.client.cache!!.maxSize())
+    }
 }

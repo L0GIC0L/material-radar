@@ -14,7 +14,6 @@ import com.l0gic0l.materialradar.data.Weather
 import com.l0gic0l.materialradar.data.Web
 import com.l0gic0l.materialradar.radar.RadarEngine
 import com.l0gic0l.materialradar.radar.RadarModel
-import com.l0gic0l.materialradar.work.Gadgets
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -25,14 +24,12 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** What the screens share. It lives as long as the app's window, however often the phone is folded. */
+/** What the screens share. It lives as long as the app's window, however often a phone is folded. */
 @Stable
-class AppModel(
+open class AppModel(
     private val web: Web,
     val weather: Weather,
     private val locator: Locator,
-    /** Who takes the weather for a watch or band. */
-    val gadgets: Gadgets,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
     private val compute: CoroutineDispatcher = Dispatchers.Default,
     val clock: () -> Instant = Instant::now,

@@ -95,7 +95,7 @@ internal fun Hero(
     val type = MaterialTheme.typography
     val low = high < 300.dp
     Box(modifier.testTag("hero").semantics(mergeDescendants = true) {}) {
-        SkyScene(sky, Modifier.matchParentSize().graphicsLayer { translationY = gone() * 0.35f }, active, open, slide)
+        SkyScene(sky, Modifier.matchParentSize().graphicsLayer { translationY = gone() * 0.35f }, active, open, slide = slide)
         Column(
             Modifier.fillMaxWidth().heightIn(min = high).graphicsLayer { translationY = gone() * 0.2f; alpha = (1 - gone() / (size.height * 0.62f)).coerceIn(0f, 1f) }
                 .padding(start = 24.dp, end = 24.dp, top = room + if (low) 10.dp else 16.dp, bottom = minOf(high * 0.21f, LAND) + 6.dp),

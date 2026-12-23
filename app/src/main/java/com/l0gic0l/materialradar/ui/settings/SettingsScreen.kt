@@ -69,7 +69,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.data.Words
-import com.l0gic0l.materialradar.ui.AppModel
+import com.l0gic0l.materialradar.ui.PhoneModel
 import com.l0gic0l.materialradar.ui.adaptive.HingeSplit
 import com.l0gic0l.materialradar.ui.adaptive.LocalRoom
 import com.l0gic0l.materialradar.ui.adaptive.Room
@@ -105,7 +105,7 @@ import kotlinx.coroutines.withContext
 
 /** The pages of Settings and a search through every setting. [onOpen] opens a page by its id. */
 @Composable
-fun SettingsScreen(app: AppModel, visible: Boolean, messages: SnackbarHostState, onOpen: (String) -> Unit) {
+fun SettingsScreen(app: PhoneModel, visible: Boolean, messages: SnackbarHostState, onOpen: (String) -> Unit) {
     // Null while the search is closed.
     var query by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(visible && query != null) { query = null }
@@ -135,7 +135,7 @@ fun SettingsScreen(app: AppModel, visible: Boolean, messages: SnackbarHostState,
  * stands beside them, and on a phone half folded like a laptop above the hinge.
  */
 @Composable
-fun SettingsPageScreen(app: AppModel, id: String, messages: SnackbarHostState, onBack: () -> Unit) {
+fun SettingsPageScreen(app: PhoneModel, id: String, messages: SnackbarHostState, onBack: () -> Unit) {
     SettingsFrame(app, messages) { pages ->
         val page = pages.firstOrNull { it.id == id } ?: return@SettingsFrame
         val tall = roomForLargeTitle()
@@ -244,7 +244,7 @@ internal fun findSettings(pages: List<SettingPage>, query: String): List<Pair<Se
 
 /** The dialogs, file pickers, permissions and messages that rows on any page can ask for, round [content]. */
 @Composable
-private fun SettingsFrame(app: AppModel, messages: SnackbarHostState, content: @Composable (List<SettingPage>) -> Unit) {
+private fun SettingsFrame(app: PhoneModel, messages: SnackbarHostState, content: @Composable (List<SettingPage>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by app.weather.state.collectAsStateWithLifecycle()

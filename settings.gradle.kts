@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "MaterialRadar"
-include(":app", ":shared")
+include(":app", ":shared", ":wear")

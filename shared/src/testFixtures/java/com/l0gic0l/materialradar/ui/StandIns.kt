@@ -24,6 +24,9 @@ import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.Locator
 import com.l0gic0l.materialradar.data.Place
+import com.l0gic0l.materialradar.data.Store
+import com.l0gic0l.materialradar.data.UiPrefs
+import com.l0gic0l.materialradar.data.Weather
 import com.l0gic0l.materialradar.data.Web
 import com.l0gic0l.materialradar.map.MapHost
 import com.l0gic0l.materialradar.map.MapState
@@ -34,6 +37,7 @@ import com.l0gic0l.materialradar.radar.MapWindow
 import com.l0gic0l.materialradar.radar.Screen
 import com.l0gic0l.materialradar.radar.Viewport
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.Duration
 import java.time.Instant
 import kotlin.math.atan
@@ -41,6 +45,8 @@ import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import org.robolectric.Shadows.shadowOf
 
 /** Without a graphics chip there is no MapLibre: a plain ground with the pictures of the radar where they belong. */
@@ -66,7 +72,10 @@ class StandInMap(private val land: Color = Color(0xFF1B2024), private val line: 
         }
         Canvas(
             modifier.clipToBounds().onSizeChanged { state.sized(with(density) { DpSize(it.width.toDp(), it.height.toDp()) }) }
-                .pointerInput(state) { detectTapGestures { p -> state.onTap(state.eye.fromScreen(p.x / this.density, p.y / this.density, size.width / this.density, size.height / this.density)) } },
+                .pointerInput(state) {
+                    fun at(p: Offset) = state.eye.fromScreen(p.x / this.density, p.y / this.density, size.width / this.density, size.height / this.density)
+                    detectTapGestures(onLongPress = { state.onHold(at(it)) }) { state.onTap(at(it)) }
+                },
         ) {
             drawRect(land)
             val w = size.width / this.density
@@ -191,6 +200,13 @@ private val MODELS: String = run {
         listOf("\"temperature_2m_max_$n\":" + list { if (it > last) null else highs[it] + off(it) }, "\"temperature_2m_min_$n\":" + list { if (it > last) null else highs[it] - 7 + off(it) }, "\"precipitation_sum_$n\":" + list { if (it > last) null else maxOf(0.0, 4 * sin(it * 1.3) + m * 0.8) })
     }
     """{"daily":{"time":[${(0..9).joinToString(",") { "${1797915600L + it * 86400}" }}],${series.joinToString(",")}}}"""
+}
+
+/** The recorded weather at [places], and the settings it is shown with. */
+fun weatherOf(folder: File, prefs: UiPrefs, web: Web, places: List<Place>, scope: CoroutineScope, clock: () -> Instant): Weather = Weather(web, Store(folder), scope, Dispatchers.Main.immediate, clock).apply {
+    setPrefs { prefs }
+    places.forEach(::addPlace)
+    places.firstOrNull()?.let { select(it.id) }
 }
 
 /** A phone that is where the recordings were made. */

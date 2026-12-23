@@ -67,9 +67,9 @@ private val DarkColors = darkColorScheme(
     surface = Color(0xFF121318),
 )
 
-/** The app's theme as set in Settings, for the whole app. */
+/** The app's theme as set in Settings, for the whole app. A watch has its own [wallpaper] colors. */
 @Composable
-fun RadarTheme(prefs: UiPrefs, content: @Composable () -> Unit) {
+fun RadarTheme(prefs: UiPrefs, wallpaper: (Context, Boolean) -> ColorScheme? = ::wallpaperScheme, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val locale = LocalConfiguration.current.locales[0]
     val units = remember(prefs, locale) { prefs.units(locale, DateFormat.is24HourFormat(context)) }
@@ -77,7 +77,7 @@ fun RadarTheme(prefs: UiPrefs, content: @Composable () -> Unit) {
         RadarTheme(
             mode = prefs.theme, dynamicColor = prefs.dynamicColor, pureBlack = prefs.pureBlack, accentHue = prefs.accentHue,
             palette = prefs.palette, contrast = prefs.contrast, corners = prefs.corners.factor, bouncy = prefs.motion == MotionStyle.BOUNCY,
-            content = content,
+            wallpaper = wallpaper, content = content,
         )
     }
 }
@@ -95,6 +95,7 @@ fun RadarTheme(
     corners: Float = 1f,
     /** Springs that overshoot (Material's expressive motion) or glide to a stop (its standard motion). */
     bouncy: Boolean = true,
+    wallpaper: (Context, Boolean) -> ColorScheme? = ::wallpaperScheme,
     content: @Composable () -> Unit,
 ) {
     val dark = when (mode) {
@@ -104,7 +105,7 @@ fun RadarTheme(
     }
     val context = LocalContext.current
     val scheme = remember(dark, dynamicColor, pureBlack, accentHue, palette, contrast, context, LocalConfiguration.current) {
-        finished(if (dynamicColor) wallpaperScheme(context, dark) ?: builtInScheme(dark, accentHue) else builtInScheme(dark, accentHue), dark, pureBlack, palette, contrast)
+        finished((if (dynamicColor) wallpaper(context, dark) else null) ?: builtInScheme(dark, accentHue), dark, pureBlack, palette, contrast)
     }
     CompositionLocalProvider(LocalCorners provides corners, LocalDark provides dark, LocalScheme provides scheme) {
         MaterialTheme(
@@ -123,14 +124,13 @@ private fun finished(base: ColorScheme, dark: Boolean, pureBlack: Boolean, palet
 private fun wallpaperScheme(context: Context, dark: Boolean): ColorScheme? =
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) null else if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
 
-/** The colours [prefs] would give without those of the wallpaper, for a picture of a look. */
-fun schemeOf(prefs: UiPrefs, systemDark: Boolean): ColorScheme = schemeOf(null, prefs, systemDark)
-
 /** The colours [prefs] give, for what the app shows outside of its own screen. */
-fun schemeOf(context: Context?, prefs: UiPrefs, systemDark: Boolean): ColorScheme {
+fun schemeOf(context: Context, prefs: UiPrefs, systemDark: Boolean): ColorScheme = schemeOf(prefs, systemDark, if (prefs.dynamicColor) wallpaperScheme(context, prefs.isDark(systemDark)) else null)
+
+/** The colours [prefs] would give with this [wallpaper], or without any. */
+fun schemeOf(prefs: UiPrefs, systemDark: Boolean, wallpaper: ColorScheme? = null): ColorScheme {
     val dark = prefs.isDark(systemDark)
-    val base = context?.takeIf { prefs.dynamicColor }?.let { wallpaperScheme(it, dark) } ?: builtInScheme(dark, prefs.accentHue)
-    return finished(base, dark, prefs.pureBlack, prefs.palette, prefs.contrast)
+    return finished(wallpaper ?: builtInScheme(dark, prefs.accentHue), dark, prefs.pureBlack, prefs.palette, prefs.contrast)
 }
 
 fun UiPrefs.isDark(systemDark: Boolean) = theme == ThemeMode.DARK || theme == ThemeMode.SYSTEM && systemDark

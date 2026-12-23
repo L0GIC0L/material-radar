@@ -101,8 +101,8 @@ private val specks by lazy { Random(11).let { r -> List(130) { Speck(r) } } }
 private val sunny by lazy { Morph(MaterialShapes.Sunny, MaterialShapes.VerySunny) }
 private val cloudShapes by lazy { listOf(cloudShape(0), cloudShape(1), cloudShape(2)) }
 
-/** All of a scene that stays the same from one moment to the next, for a picture of [size]. */
-private class Scene(private val state: SkyState, private val look: SkyLook, private val hill: Color, size: Size, density: Density) {
+/** All of a scene that stays the same from one moment to the next, for a picture of [size], which may be cut [round]. */
+private class Scene(private val state: SkyState, private val look: SkyLook, private val hill: Color, size: Size, density: Density, private val round: Boolean = false) {
     private val w = size.width
     private val h = size.height
 
@@ -120,7 +120,7 @@ private class Scene(private val state: SkyState, private val look: SkyLook, priv
     fun DrawScope.draw(t: Float, s: Float, full: Boolean, open: Boolean, disc: Boolean = true) {
         drawRect(sky)
         stars(specks, look, t, line, full)
-        if (disc) translate(left = -s * 0.15f) { if (state.altitude > -1.2) sunDisc(state, look, sunny, t, line) else moonDisc(state, look, line) }
+        if (disc) translate(left = -s * 0.15f) { if (state.altitude > -1.2) sunDisc(state, look, sunny, t, line, round) else moonDisc(state, look, line, round) }
         clouds(cloudShapes, look, cloudInk, t, state.wind, s)
         if (state.condition.sky == Sky.FOG) fog(look, t, line)
         if (full && state.condition.sky == Sky.THUNDER) lightning(t, line)
@@ -146,10 +146,11 @@ private class Scene(private val state: SkyState, private val look: SkyLook, priv
 /**
  * The sky with its weather, and hills in the theme's color that lead over to the page. It is still while it is
  * not [active]. The last of the hills ends in a soft curve if the picture is [open] to the page below it.
- * [slide] moves the near things more than the far ones, by a part of the width.
+ * [slide] moves the near things more than the far ones, by a part of the width. On a [round] screen the words are
+ * in the middle, and the sun and the moon keep to the sides.
  */
 @Composable
-fun SkyScene(state: SkyState, modifier: Modifier = Modifier, active: Boolean = true, open: Boolean = true, slide: () -> Float = { 0f }) {
+fun SkyScene(state: SkyState, modifier: Modifier = Modifier, active: Boolean = true, open: Boolean = true, round: Boolean = false, slide: () -> Float = { 0f }) {
     val motion = LocalPrefs.current.sky
     val seconds = rememberSeconds(active && motion != SkyMotion.STILL && decorativeMotion())
     val full = motion == SkyMotion.FULL
@@ -159,7 +160,7 @@ fun SkyScene(state: SkyState, modifier: Modifier = Modifier, active: Boolean = t
     val hill = remember(state, look, scheme.primary, scheme.primaryContainer, dark) { Scene.hill(state, look, scheme, dark) }
     Spacer(
         modifier.clipToBounds().graphicsLayer { compositingStrategy = if (open) CompositingStrategy.Offscreen else CompositingStrategy.Auto }.drawWithCache {
-            val scene = Scene(state, look, hill, size, this)
+            val scene = Scene(state, look, hill, size, this, round)
             onDrawBehind { with(scene) { draw(seconds.floatValue * if (full) 1f else 0.45f, slide() * size.width, full, open) } }
         },
     )
@@ -250,27 +251,36 @@ private val DrawScope.small get() = minOf(size.height / 200.dp.toPx(), size.widt
 /** Where the sun or the moon stands: right of the text, and the higher the closer it is to the middle of its way. */
 private fun DrawScope.station(course: Float, high: Float, line: Float) = small.let { s -> Offset(size.width * (0.7f + 0.1f * (1 - s) + (0.14f + 0.08f * s) * course), line * (0.93f - 0.66f * s * high.coerceIn(0f, 1f))) }
 
-private fun DrawScope.sunDisc(s: SkyState, look: SkyLook, sun: Morph, t: Float, line: Float) {
+/** Half the width of the sun's rays and of the moon on a round screen, as parts of the screen's. */
+private const val ROUND_SUN = 0.1f
+internal const val ROUND_MOON = 0.085f
+
+/** Where they stand on a round screen, in parts of its width: up on the left of the number, and down on the right of it. */
+internal fun discOnRound(course: Float, high: Float) = Offset(if (course < 0.5f) 0.15f else 0.85f, 0.64f - 0.33f * high.coerceIn(0f, 1f))
+
+private fun DrawScope.sunDisc(s: SkyState, look: SkyLook, sun: Morph, t: Float, line: Float, round: Boolean) {
     val seen = (1 - (look.cover - 0.45f) / 0.5f).coerceIn(0f, 1f)
-    val c = station(s.course, sin(Math.toRadians(s.altitude.coerceIn(-1.0, 65.0) * 90 / 65)).toFloat() + 0.02f, line)
+    val high = sin(Math.toRadians(s.altitude.coerceIn(-1.0, 65.0) * 90 / 65)).toFloat() + 0.02f
+    val c = if (round) discOnRound(s.course, high) * size.width else station(s.course, high, line)
     val warm = lerp(Color(0xFFFFD257), Color(0xFFFF8A4C), look.dusk * 0.75f)
     // Through a closed cover only a pale spot is left.
     val glow = size.minDimension * (0.42f + 0.1f * look.dusk)
     drawCircle(Brush.radialGradient(listOf(lerp(lerp(Color(0xFFFFEDB8), Color(0xFFFFB07A), look.dusk), look.horizon, 0.8f * (1 - seen)).copy(alpha = 0.3f + 0.36f * seen), Color.Transparent), c, glow), glow, c)
     if (seen <= 0f) return
-    val r = 34.dp.toPx() * small
+    val r = if (round) ROUND_SUN * size.width else 34.dp.toPx() * small
     val beat = (sin(t * 1.1f) + 1) / 2
     translate(c.x - r, c.y - r) { drawPath(morphPath(sun, beat, Size(2 * r, 2 * r), t * 9f), warm, alpha = seen) }
     drawCircle(lerp(Color(0xFFFFF3C9), Color(0xFFFFD0A8), look.dusk), r * 0.58f, c, alpha = seen)
 }
 
-private fun DrawScope.moonDisc(s: SkyState, look: SkyLook, line: Float) {
+private fun DrawScope.moonDisc(s: SkyState, look: SkyLook, line: Float, round: Boolean) {
     val seen = (1 - (look.cover - 0.45f) / 0.5f).coerceIn(0f, 1f) * look.night
     // The moon stays in the upper half, out of the way of the words.
-    val c = station(s.course, 0.55f + 0.45f * sin(s.course * PI.toFloat()), line)
+    val high = 0.55f + 0.45f * sin(s.course * PI.toFloat())
+    val c = if (round) discOnRound(s.course, high) * size.width else station(s.course, high, line)
     val glow = size.minDimension * 0.36f
     drawCircle(Brush.radialGradient(listOf(Color(0xFFC9D4FF).copy(alpha = 0.06f + 0.22f * seen), Color.Transparent), c, glow), glow, c)
-    if (seen > 0f) moon(s.moon, s.south, c, 25.dp.toPx() * small, seen, look.top)
+    if (seen > 0f) moon(s.moon, s.south, c, if (round) ROUND_MOON * size.width else 25.dp.toPx() * small, seen, look.top)
 }
 
 /** Dark plains on the moon: how far right of the middle and above it, and how wide, as parts of the radius. */

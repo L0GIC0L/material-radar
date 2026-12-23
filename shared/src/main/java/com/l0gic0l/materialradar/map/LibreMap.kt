@@ -1,7 +1,10 @@
 package com.l0gic0l.materialradar.map
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
+import android.view.MotionEvent
+import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -13,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -42,8 +46,11 @@ import org.maplibre.android.style.layers.RasterLayer
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.android.style.sources.ImageSource
 
-/** Maps drawn by MapLibre. */
-class LibreMap(context: Context) : MapHost {
+/**
+ * Maps drawn by MapLibre. Where a swipe goes back, as on a watch, the map leaves those to the screen that start
+ * within [edge] of its left side, and has all others to itself.
+ */
+class LibreMap(context: Context, private val edge: Dp? = null) : MapHost {
     private val app = context.applicationContext
 
     @Composable
@@ -56,7 +63,7 @@ class LibreMap(context: Context) : MapHost {
                 // A texture can be faded, clipped and moved like everything else on the screen.
                 .textureMode(true).logoEnabled(false).attributionEnabled(false).compassEnabled(false).tiltGesturesEnabled(false)
                 .minZoomPreference(1.5).maxZoomPreference(14.0).foregroundLoadColor(0).camera(state.eye.position())
-            MapView(context, options).apply { onCreate(null) }
+            MapView(context, options).apply { onCreate(null); if (edge != null) keepTouches(with(density) { edge.toPx() }) }
         }
         var map by remember { mutableStateOf<MapLibreMap?>(null) }
         var style by remember { mutableStateOf<Style?>(null) }
@@ -141,6 +148,13 @@ class LibreMap(context: Context) : MapHost {
         shot.start({ if (c.isActive) c.resume(it.bitmap) }, { if (c.isActive) c.resume(null) })
         c.invokeOnCancellation { android.os.Handler(app.mainLooper).post(shot::cancel) }
     }
+}
+
+/** Asks whatever the view lies in not to take a finger away that came down more than [edge] pixels from the left. */
+@SuppressLint("ClickableViewAccessibility")
+private fun View.keepTouches(edge: Float) = setOnTouchListener { v, e ->
+    if (e.actionMasked == MotionEvent.ACTION_DOWN && e.x > edge) v.parent?.requestDisallowInterceptTouchEvent(true)
+    false
 }
 
 private fun Eye.position() = CameraPosition.Builder().target(LatLng(center.lat, center.lon)).zoom(zoom).bearing(bearing).tilt(0.0).build()

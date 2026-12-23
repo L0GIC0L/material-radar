@@ -28,13 +28,13 @@ interface Web {
 /** The service answered, but not with what was asked for. */
 class WebError(val code: Int) : IOException("HTTP $code")
 
-/** The one connection to the network, with a cache on disk so that radar pictures are fetched once. */
-class Http(cacheDir: File) : Web {
+/** The one connection to the network, with a cache of up to [room] bytes on disk so that radar pictures are fetched once. */
+class Http(cacheDir: File, room: Long = 160L shl 20) : Web {
     /** Seconds to keep the answer for, whatever the service says about it. */
     private class Keep(val seconds: Int)
 
     val client: OkHttpClient = OkHttpClient.Builder()
-        .cache(Cache(File(cacheDir, "http"), 160L shl 20))
+        .cache(Cache(File(cacheDir, "http"), room))
         .connectTimeout(12, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS)
         .dispatcher(Dispatcher().apply { maxRequests = 24; maxRequestsPerHost = 8 })
         .addInterceptor { chain ->

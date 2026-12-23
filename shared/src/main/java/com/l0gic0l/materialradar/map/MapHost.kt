@@ -59,7 +59,7 @@ class MapState(start: Camera) {
         // As long as there is no map on the screen, this is simply where it will start.
         if (size == null) eye = Eye(at, zoom ?: eye.zoom, 0.0) else moves.trySend(Move(at, zoom, animated = animated))
     }
-    fun zoom(by: Double) { moves.trySend(Move(by = by)) }
+    fun zoom(by: Double, animated: Boolean = true) { moves.trySend(Move(by = by, animated = animated)) }
     fun north() { moves.trySend(Move(north = true)) }
 
     internal fun moved(eye: Eye) { this.eye = eye }

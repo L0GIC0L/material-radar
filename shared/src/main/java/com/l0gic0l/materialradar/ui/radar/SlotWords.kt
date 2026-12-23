@@ -10,22 +10,30 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** What the timeline says. */
 object SlotWords {
-    /** The time of the picture on show, and what that is seen from now. */
-    fun of(state: LoopState, now: Instant, units: Units, zone: ZoneId): Pair<String, String> {
+    /** The time of the picture on show, and what that is seen from now, in hours and minutes unless it has to be [brief]. */
+    fun of(state: LoopState, now: Instant, units: Units, zone: ZoneId, brief: Boolean = false): Pair<String, String> {
+        fun span(seconds: Long) = if (brief) halves(seconds) else Words.minutes(seconds)
         val slot = state.slot ?: return if (state.problem != null) "No radar" to "It tries again by itself" else "Loading" to ""
         val at = Instant.ofEpochSecond(slot.time).atZone(zone)
         val away = slot.time - now.epochSecond
         val sub = when {
             state.mode is Mode.Past -> DATE.format(at)
-            slot.ahead -> "Forecast, in ${Words.minutes(away.coerceAtLeast(300))}"
+            slot.ahead -> "Forecast, in ${span(away.coerceAtLeast(300))}"
             state.index == state.newest && -away < 15 * 60 -> "Live, ${(-away / 60).coerceAtLeast(0)} min old"
-            -away >= 100 * 60 -> "${Words.minutes(-away)} ago"
+            -away >= 100 * 60 -> "${span(-away)} ago"
             else -> "${-away / 60} min ago"
         }
         return units.time(at) to sub
+    }
+
+    /** "45 min", "1 h", "1½ h". */
+    private fun halves(seconds: Long): String {
+        val half = (seconds / 1800.0).roundToInt()
+        return if (seconds < 55 * 60) Words.minutes(seconds) else "${half / 2}${if (half % 2 == 1) "½" else ""} h"
     }
 
     /** Which slots get a label below the timeline, about [most] of them: now, and whole hours that keep clear of each other. */

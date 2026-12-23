@@ -30,7 +30,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.l0gic0l.materialradar.core.Units
 import com.l0gic0l.materialradar.data.Alert
 import com.l0gic0l.materialradar.data.Severity
 import com.l0gic0l.materialradar.ui.expressive.Stack
@@ -38,18 +37,6 @@ import com.l0gic0l.materialradar.ui.motion.rememberTick
 import com.l0gic0l.materialradar.ui.theme.LocalUnits
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-internal object AlertWords {
-    private val DAY = DateTimeFormatter.ofPattern("EEE ", Locale.US)
-
-    /** "Until 9:00 PM", or both ends if it has not begun; with the day where it is not today. */
-    fun span(a: Alert, now: Instant, zone: ZoneId, units: Units): String {
-        fun say(t: Long) = Instant.ofEpochSecond(t).atZone(zone).let { (if (it.toLocalDate() == now.atZone(zone).toLocalDate()) "" else DAY.format(it)) + units.time(it) }
-        return if (a.from <= now.epochSecond) "Until ${say(a.until)}" else "From ${say(a.from)} to ${say(a.until)}"
-    }
-}
 
 /** As many as are shown before one has to ask for the rest. */
 private const val FEW = 3
@@ -74,12 +61,7 @@ internal fun AlertCard(a: Alert, now: Instant, zone: ZoneId, shape: Shape) {
     val tick = rememberTick()
     var open by rememberSaveable(a.id) { mutableStateOf(false) }
     val turn by animateFloatAsState(if (open) 180f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "turn")
-    val (ground, ink) = when (a.severity) {
-        Severity.EXTREME -> scheme.error to scheme.onError
-        Severity.SEVERE -> scheme.errorContainer to scheme.onErrorContainer
-        Severity.MODERATE -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-        else -> scheme.surfaceContainerHigh to scheme.onSurface
-    }
+    val (ground, ink) = scheme.of(a.severity)
     Surface({ tick(); open = !open }, Modifier.fillMaxWidth().semantics { stateDescription = if (open) "Open" else "Closed" }, shape = shape, color = ground, contentColor = ink) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

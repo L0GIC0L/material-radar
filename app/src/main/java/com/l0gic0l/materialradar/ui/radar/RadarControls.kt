@@ -7,7 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,14 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -55,28 +51,13 @@ import com.l0gic0l.materialradar.data.RadarColors
 import com.l0gic0l.materialradar.map.MapColors
 import com.l0gic0l.materialradar.radar.Kind
 import com.l0gic0l.materialradar.radar.RadarPalette
-import com.l0gic0l.materialradar.radar.Tones
-import com.l0gic0l.materialradar.ui.expressive.stackShape
 import com.l0gic0l.materialradar.ui.theme.LocalCorners
-import com.l0gic0l.materialradar.ui.theme.LocalDark
-import com.l0gic0l.materialradar.ui.theme.LocalScheme
 import kotlin.math.roundToInt
 
 /*
  * The choices for the map and the radar. The layers panel on the map and the radar page of Settings
  * show the same ones.
  */
-
-/** The colors the radar's own Theme palette is made of. */
-@Composable
-internal fun radarTones(): Tones = LocalScheme.current.let { s -> Tones(s.primary.toArgb(), s.tertiary.toArgb(), s.error.toArgb(), LocalDark.current) }
-
-@Composable
-internal fun mapColors(style: MapStyle): MapColors {
-    val s = LocalScheme.current
-    val dark = LocalDark.current
-    return remember(style, s, dark) { MapColors.of(style, dark, s.surface.toArgb(), s.onSurface.toArgb(), s.primary.toArgb()) }
-}
 
 /** A small picture of each map, side by side. */
 @Composable

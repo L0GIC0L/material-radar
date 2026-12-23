@@ -64,7 +64,7 @@ abstract class InShell {
         }
     }
 
-    protected lateinit var app: AppModel
+    protected lateinit var app: PhoneModel
     protected val opening = mutableStateOf<Opening?>(null)
     protected var fold by mutableStateOf(Fold())
     protected var size by mutableStateOf<DpSize?>(null)

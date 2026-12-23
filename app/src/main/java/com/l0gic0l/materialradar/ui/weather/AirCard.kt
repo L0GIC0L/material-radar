@@ -18,20 +18,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.l0gic0l.materialradar.data.Air
-import com.l0gic0l.materialradar.data.AirLevel
 import com.l0gic0l.materialradar.ui.theme.LocalDark
 import com.l0gic0l.materialradar.ui.theme.tint
 import kotlin.math.roundToInt
 
-/** Countries that use the European index. */
-private val EUROPE = setOf("AT", "BE", "BG", "CH", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GB", "GR", "HR", "HU", "IE", "IS", "IT", "LI", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK")
-
 /** The air quality on the scale people know where the place is, with what to make of it. */
 @Composable
 internal fun AirCard(air: Air, country: String, modifier: Modifier = Modifier) {
-    val european = country in EUROPE && air.eu != null
-    val index = (if (european) air.eu else air.us) ?: return
-    val level = if (european) AirLevel.eu(index) else AirLevel.us(index)
+    val (index, level, european) = air.index(country) ?: return
     val grade = Grade.of(level)
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography

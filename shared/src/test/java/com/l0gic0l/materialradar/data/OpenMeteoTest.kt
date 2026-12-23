@@ -111,4 +111,12 @@ class OpenMeteoTest {
         assertEquals(listOf(12.0, null), runs.runs[1].highs)
         assertEquals(listOf(0L, 86400L), runs.days)
     }
+
+    @Test fun theAirIsRatedAsPeopleKnowItThere() {
+        val air = Air(0, us = 120, eu = 35, pm25 = null, pm10 = null, ozone = null, no2 = null, so2 = null, co = null)
+        assertEquals(AirIndex(120, AirLevel.SENSITIVE, european = false), air.index("US"))
+        assertEquals(AirIndex(35, AirLevel.FAIR, european = true), air.index("FR"))
+        assertEquals("better the other scale than none", AirIndex(120, AirLevel.SENSITIVE, european = false), air.copy(eu = null).index("FR"))
+        assertNull(air.copy(us = null).index("US"))
+    }
 }

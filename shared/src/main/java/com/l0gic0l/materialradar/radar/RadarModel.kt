@@ -75,8 +75,8 @@ class RadarModel(
             weather.update { copy(camera = map.camera) }
         }
         map.onScreen = { engine.screen = it }
-        map.onTap = ::tap
-        map.onHold = ::tap
+        map.onTap = ::ask
+        map.onHold = ::ask
         scope.launch {
             feed.state.map { it.marks }.distinctUntilChanged().collectLatest { marks ->
                 val (drawing, night) = withContext(compute) { draw(marks) to Marks.geoJson(marks[Overlay.NIGHT].orEmpty()) }
@@ -146,7 +146,8 @@ class RadarModel(
         map.go(storm.at, storm.zoom)
     }
 
-    private fun tap(at: LatLon) {
+    /** Finds out what is at a point of the map. A station there is looked through instead. */
+    fun ask(at: LatLon) {
         val reach = REACH * map.eye.metersPerDp
         val marks = feed.state.value.marks
         val near = Marks.at(marks[Overlay.SITES].orEmpty(), at, reach).firstOrNull()?.let { Sites.of(it.label) }

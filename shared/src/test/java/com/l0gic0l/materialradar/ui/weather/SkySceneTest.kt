@@ -25,6 +25,7 @@ import com.l0gic0l.materialradar.Fixtures
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.ui.theme.RadarTheme
 import com.l0gic0l.materialradar.data.ThemeMode
+import kotlin.math.hypot
 import java.time.Instant
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -83,6 +84,18 @@ class SkySceneTest {
             val left = (0 until p.width).first { x -> (0 until p.height).count { y -> p[x, y].luminance() > 0.6f } > 5 }
             assertTrue("it begins at $left of $w", left >= w * 0.7f)
         }
+    }
+
+    @Test fun onARoundScreenItStandsBesideTheNumber() {
+        for (c in 0..20) for (h in 0..10) {
+            val course = c / 20f
+            val p = discOnRound(course, h / 10f)
+            assertTrue("cut off at $course, $h", hypot(p.x - 0.5f, p.y - 0.5f) + ROUND_MOON <= 0.5f)
+            // Three digits with their degree sign take a little more than half of the width.
+            assertTrue("in the number at $course, $h", if (course < 0.5f) p.x + ROUND_MOON <= 0.24f else p.x - ROUND_MOON >= 0.76f)
+            assertTrue("in the name of the place", p.y - ROUND_MOON >= 0.22f)
+        }
+        assertTrue("higher at noon", discOnRound(0.4f, 1f).y < discOnRound(0.1f, 0.3f).y)
     }
 
     @Test fun followsTheSunOfThePlace() {

@@ -146,7 +146,7 @@ data class Opening(val radar: Boolean = false, val place: String? = null, val se
 
 /** The whole app. [opening] is what it was opened for, until that has been done. */
 @Composable
-fun Shell(app: AppModel, maps: MapHost?, opening: MutableState<Opening?>, fold: Fold = rememberFold()) {
+fun Shell(app: PhoneModel, maps: MapHost?, opening: MutableState<Opening?>, fold: Fold = rememberFold()) {
     val state by app.weather.state.collectAsStateWithLifecycle()
     val prefs = state.prefs
     SideEffect { AnimationSpeed.user = prefs.motionSpeed.factor }
@@ -162,7 +162,7 @@ fun Shell(app: AppModel, maps: MapHost?, opening: MutableState<Opening?>, fold: 
 private val BAR = 64.dp
 
 @Composable
-private fun Frame(app: AppModel, prefs: UiPrefs, opening: MutableState<Opening?>) {
+private fun Frame(app: PhoneModel, prefs: UiPrefs, opening: MutableState<Opening?>) {
     val room = LocalRoom.current
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route

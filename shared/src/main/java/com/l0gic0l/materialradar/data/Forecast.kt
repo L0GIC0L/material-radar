@@ -180,7 +180,17 @@ data class Air(
     val co: Double?,
     val hours: List<AirHour> = emptyList(),
     val pollen: List<Pollen> = emptyList(),
-)
+) {
+    /** How good the air is on the scale people know in [country]. */
+    fun index(country: String): AirIndex? = if (country in EUROPE && eu != null) AirIndex(eu, AirLevel.eu(eu), true) else us?.let { AirIndex(it, AirLevel.us(it), false) }
+
+    private companion object {
+        /** Countries that use the European index. */
+        val EUROPE = setOf("AT", "BE", "BG", "CH", "CY", "CZ", "DE", "DK", "EE", "ES", "FI", "FR", "GB", "GR", "HR", "HU", "IE", "IS", "IT", "LI", "LT", "LU", "LV", "MT", "NL", "NO", "PL", "PT", "RO", "SE", "SI", "SK")
+    }
+}
+
+data class AirIndex(val number: Int, val level: AirLevel, val european: Boolean)
 
 /** The steps of the official scales, from the best to the worst. */
 enum class AirLevel(val label: String, val advice: String) {

@@ -67,12 +67,12 @@ data class Report(
     val model: ForecastModel = ForecastModel.BEST,
 )
 
-/** The files: what was set up, and the last weather of each place. */
-class Store(private val dir: File) {
+/** The files: what was set up, or what a new installation starts with, and the last weather of each place. */
+class Store(private val dir: File, private val new: AppState = AppState()) {
     private val state = File(dir, "state.json")
     private val weather = File(dir, "weather")
 
-    fun load(): AppState = read(state, AppState.serializer()) ?: AppState()
+    fun load(): AppState = read(state, AppState.serializer()) ?: new
     fun save(value: AppState) = write(state, AppState.serializer(), value)
 
     fun reports(ids: Collection<String>): Map<String, Report> = ids.mapNotNull { id -> read(file(id), Report.serializer())?.let { id to it } }.toMap()
