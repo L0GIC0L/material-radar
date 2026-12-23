@@ -1,0 +1,75 @@
+package com.l0gic0l.materialradar.data
+
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Cache
+import okhttp3.CacheControl
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+
+/** What the app asks the network for. Tests answer in its place. */
+interface Web {
+    /** What is behind [url]; a copy up to [maxAge] seconds old will do. */
+    suspend fun bytes(url: String, maxAge: Int = 0): ByteArray
+
+    suspend fun text(url: String, maxAge: Int = 0): String = bytes(url, maxAge).decodeToString()
+}
+
+/** The service answered, but not with what was asked for. */
+class WebError(val code: Int) : IOException("HTTP $code")
+
+/** The one connection to the network, with a cache on disk so that radar pictures are fetched once. */
+class Http(cacheDir: File) : Web {
+    /** Seconds to keep the answer for, whatever the service says about it. */
+    private class Keep(val seconds: Int)
+
+    val client: OkHttpClient = OkHttpClient.Builder()
+        .cache(Cache(File(cacheDir, "http"), 160L shl 20))
+        .connectTimeout(12, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS)
+        .dispatcher(Dispatcher().apply { maxRequests = 24; maxRequestsPerHost = 8 })
+        .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", AGENT).build()) }
+        .addNetworkInterceptor { chain ->
+            val response = chain.proceed(chain.request())
+            val keep = chain.request().tag(Keep::class.java)
+            if (keep == null || !response.isSuccessful) response
+            else response.newBuilder().removeHeader("Pragma").removeHeader("Expires").removeHeader("Vary").removeHeader("Age").header("Cache-Control", "public, max-age=${keep.seconds}").build()
+        }
+        .build()
+
+    override suspend fun bytes(url: String, maxAge: Int): ByteArray {
+        val request = Request.Builder().url(url).apply {
+            if (maxAge > 0) tag(Keep::class.java, Keep(maxAge)) else cacheControl(CacheControl.FORCE_NETWORK)
+        }.build()
+        return client.newCall(request).await().use { r -> if (r.isSuccessful) r.body!!.bytes() else throw WebError(r.code) }
+    }
+
+    /** Reads the whole body before it returns, off the caller's thread. */
+    private suspend fun Call.await(): Response = suspendCancellableCoroutine { c ->
+        c.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { if (c.isActive) c.resumeWithException(e) }
+            override fun onResponse(call: Call, response: Response) {
+                val whole = try {
+                    val body = response.body!!
+                    response.newBuilder().body(body.bytes().toResponseBody(body.contentType())).build()
+                } catch (e: IOException) {
+                    return onFailure(call, e)
+                }
+                c.resume(whole) { _, r, _ -> r.close() }
+            }
+        })
+    }
+
+    private companion object {
+        /** Says what kind of program asks, which api.weather.gov wants to know, and nothing about who. */
+        const val AGENT = "AndroidWeatherApp/1.0"
+    }
+}

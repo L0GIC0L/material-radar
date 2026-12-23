@@ -1,0 +1,68 @@
+package com.l0gic0l.materialradar.data
+
+import com.l0gic0l.materialradar.core.LatLon
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializable
+
+/** Where the radar map was left. */
+@Serializable
+data class Camera(val at: LatLon, val zoom: Double)
+
+/** Everything the person set up. */
+@Serializable
+data class AppState(
+    val prefs: UiPrefs = UiPrefs(),
+    val places: List<Place> = emptyList(),
+    /** Where the phone is, while that is followed. */
+    val here: Place? = null,
+    val selected: String? = null,
+    val camera: Camera? = null,
+) {
+    /** The pages of the weather screen, from left to right. */
+    val pages: List<Place> get() = listOfNotNull(here) + places
+    val current: Place? get() = pages.firstOrNull { it.id == selected } ?: pages.firstOrNull()
+}
+
+/** All that is known about the weather at a place. */
+@Serializable
+data class Report(
+    val at: LatLon,
+    val forecast: Forecast? = null,
+    val air: Air? = null,
+    val airAt: Long = 0,
+    val alerts: List<Alert> = emptyList(),
+    /** When the warnings were last asked for; 0 where nobody issues any we can read. */
+    val alertsAt: Long = 0,
+)
+
+/** The files: what was set up, and the last weather of each place. */
+class Store(private val dir: File) {
+    private val state = File(dir, "state.json")
+    private val weather = File(dir, "weather")
+
+    fun load(): AppState = read(state, AppState.serializer()) ?: AppState()
+    fun save(value: AppState) = write(state, AppState.serializer(), value)
+
+    fun reports(ids: Collection<String>): Map<String, Report> = ids.mapNotNull { id -> read(file(id), Report.serializer())?.let { id to it } }.toMap()
+    fun save(id: String, report: Report) = write(file(id), Report.serializer(), report)
+    fun delete(id: String) { file(id).delete() }
+
+    private fun file(id: String) = File(weather, id.filter { it.isLetterOrDigit() || it == '-' || it == '_' } + ".json")
+
+    /** A file that cannot be read counts as none: starting fresh beats not starting. */
+    fun <T> read(file: File, of: KSerializer<T>): T? = runCatching { StateJson.decodeFromString(of, file.readText()) }.getOrNull()
+
+    /** Replaces the file in one step, so that a crash leaves the old one or the new one. */
+    fun <T> write(file: File, of: KSerializer<T>, value: T) {
+        file.parentFile?.mkdirs()
+        val draft = File(file.path + ".new")
+        draft.writeText(StateJson.encodeToString(of, value))
+        Files.move(draft.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    }
+
+    fun <T> read(name: String, of: KSerializer<T>): T? = read(File(dir, name), of)
+    fun <T> write(name: String, of: KSerializer<T>, value: T) = write(File(dir, name), of, value)
+}
