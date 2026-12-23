@@ -44,18 +44,22 @@ class CloseupTest {
 
     private fun minutes(vararg m: Double, name: String) = m.map { Moment((it * 60).toLong(), "$name$it") }
 
-    /** Between two scans a storm moves for miles, so that each goes with the mosaic of its own time. */
-    @Test fun eachScanHasTheMosaicOfItsTime() {
+    /** Between two scans a storm moves for miles. A minute or two after a scan the mosaic has taken it in, and only then do both show the storm in the same place. */
+    @Test fun eachScanHasTheMosaicThatContainsIt() {
         val wide = minutes(*(0..30).map { it * 2.0 }.toDoubleArray(), name = "m")
         val loop = Closeup.line(minutes(3.2, 8.9, 15.0, 20.4, 26.0, 31.0, 37.0, 42.5, 48.0, 53.0, 58.0, name = "s"), wide)
-        assertEquals(listOf("s3.2|m4.0", "s8.9|m8.0", "s15.0|m14.0", "s20.4|m20.0"), loop.take(4).map { it.key })
+        assertEquals(listOf("s3.2|m4.0", "s8.9|m10.0", "s15.0|m16.0", "s20.4|m22.0"), loop.take(4).map { it.key })
         assertEquals(11, loop.size)
         assertEquals("at the time of the scan", 192L, loop.first().time)
     }
 
-    @Test fun aScanWaitsForItsMosaic() {
-        val loop = Closeup.line(minutes(40.0, 45.0, 50.0, name = "s"), minutes(*(0..23).map { it * 2.0 }.toDoubleArray(), name = "m"))
-        assertEquals("46 is the newest mosaic there is", "s45.0|m44.0", loop.last().key)
+    /** What is new is shown right away, and gets the mosaic that fits it best as soon as that is there. */
+    @Test fun theNewestScanTakesTheNewestMosaicAtFirst() {
+        val scans = minutes(40.0, 45.0, 47.4, name = "s")
+        fun newest(mosaic: Int) = Closeup.line(scans, minutes(*(0..mosaic step 2).map { it.toDouble() }.toDoubleArray(), name = "m")).last().key
+        assertEquals("s47.4|m46.0", newest(46))
+        assertEquals("s47.4|m48.0", newest(48))
+        assertEquals("44 is too long ago", "s45.0|m44.0", newest(44))
     }
 
     /** What is shown last has to be what is going on now, even if it is coarser. */
@@ -63,7 +67,7 @@ class CloseupTest {
         val wide = minutes(*(0..30).map { it * 2.0 }.toDoubleArray(), name = "m")
         val loop = Closeup.line(minutes(0.0, 5.0, 10.0, 15.0, 32.0, 37.0, 42.0, 47.0, name = "s"), wide)
         assertEquals(listOf("|m56.0", "|m58.0", "|m60.0"), loop.takeLast(3).map { it.key })
-        assertEquals("and in a gap", listOf("s15.0|m14.0", "|m24.0", "s32.0|m32.0"), loop.filter { it.time in 15 * 60..32 * 60 }.map { it.key })
+        assertEquals("and in a gap", listOf("s15.0|m16.0", "|m24.0", "s32.0|m34.0"), loop.filter { it.time in 15 * 60..32 * 60 }.map { it.key })
         assertEquals(loop.sortedBy { it.time }, loop)
     }
 

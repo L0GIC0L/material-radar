@@ -393,6 +393,21 @@ class RadarEngineTest {
         assertEquals(0, screen.blinks)
     }
 
+    /** A new scan is shown at once, together with the newest mosaic there is, and changes to the one that fits it best when that is out. */
+    @Test fun aNewScanGetsItsOwnMosaicLater() = runTest {
+        val engine = engine(zoom = 7.0)
+        fun mosaics(vararg seconds: Long) = seconds.map { s -> web.pictures.count { "layers=conus_bref_qcd&" in it && Instant.ofEpochSecond(start + s).toString().removeSuffix("Z") in it } }
+        fun shown() = engine.state.value.let { it.index in it.loaded && it.slot!!.time == start + 380 }
+        wait(8)
+        repeat(480) { if (!shown()) wait(1); assertTrue("after ${it + 9} s", engine.read(pittsburgh) != null) }
+        assertEquals("not without the newest mosaic, not waiting for the next", listOf(1, 0), mosaics(360, 480))
+        repeat(120) { if (mosaics(480) == listOf(0) || !shown()) wait(1); assertTrue(engine.read(pittsburgh) != null) }
+        assertEquals(listOf(1, 1), mosaics(360, 480))
+        assertTrue("still the same scan", shown())
+        assertEquals(36.0, engine.read(pittsburgh)!!.value, 1.0)
+        assertEquals(0, screen.blinks)
+    }
+
     /** While it loads, a neighbor may stand in. In the end an echo from another time would be wrong. */
     @Test fun whatIsMissingInTheEndIsNotReplaced() = runTest {
         val engine = engine()

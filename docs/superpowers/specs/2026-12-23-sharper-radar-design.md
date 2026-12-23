@@ -35,9 +35,13 @@ from the mosaic. The mosaic is stretched along cubic B-splines (`Finer`), which 
 - From zoom 6.5 on, where the map starts to show more than the mosaic has, for "Rain & snow" and "Reflectivity".
 - The two nearest stations within 160 km, then the mosaic, then RainViewer; the first one that has something to show
   is used. The one in use stays until another is 30 km nearer.
-- Each scan goes with the mosaic nearest in time, at most 90 s away. Where the next scan is more than 7 minutes off,
-  the mosaic is shown by itself, so that the last picture of the loop is always what is going on now. A station
-  without a scan in half an hour counts as switched off.
+- Each scan goes with the mosaic of about 90 s later, for only then does the mosaic contain that scan. Over 84 scans
+  of 14 stations the two differ by 5.8 dB on average that way, and by 6.5 dB with the mosaic of the same moment, which
+  shows storms where they were a few minutes ago. A new scan does not wait for it: it takes the newest mosaic there
+  is, up to 90 s older than itself, and changes to the better one when that is out. Waiting would have made the newest
+  picture a minute older.
+- Where the next scan is more than 7 minutes off, the mosaic is shown by itself, so that the last picture of the loop
+  is always what is going on now. A station without a scan in half an hour counts as switched off.
 
 ## Drawing (`Painter`, `TypeMap`)
 

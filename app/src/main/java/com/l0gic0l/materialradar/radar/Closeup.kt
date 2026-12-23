@@ -39,8 +39,11 @@ class Closeup(private val mosaic: Mosaic, val site: Site) : RadarSource {
         /** The zoom from which on the map shows more than the mosaic has: where its finest level begins. */
         const val FROM = 6.5
 
-        /** Seconds between a scan and its mosaic, which has a new picture every 120. */
-        private const val APART = 90L
+        /** Seconds it takes until the mosaic has a scan in it: over 84 scans of 14 stations, the one of that much later matched best. */
+        private const val LATER = 90L
+
+        /** Seconds by which it may be off that. There is a new one every 120, but the newest scan has to do with the newest there is until its own is out. */
+        private const val APART = 180L
 
         /** Seconds to the nearest scan at which the mosaic has to do by itself; most stations need five minutes for one, in clear air ten. */
         private const val OVERDUE = 420L
@@ -48,9 +51,9 @@ class Closeup(private val mosaic: Mosaic, val site: Site) : RadarSource {
         /** Seconds after which a station counts as switched off. */
         private const val SILENT = 1800L
 
-        /** Each scan with the mosaic of its time, and the mosaic alone where one is overdue: what is shown last is always what is going on now. */
+        /** Each scan with the mosaic that fits it best, and the mosaic alone where one is overdue: what is shown last is always what is going on now. */
         internal fun line(scans: List<Moment>, wide: List<Moment>): List<Moment> {
-            val pairs = scans.mapNotNull { s -> Loop.nearest(wide, s.time, APART)?.let { Moment(s.time, "${s.key}|${it.key}") } }
+            val pairs = scans.mapNotNull { s -> Loop.nearest(wide, s.time + LATER, APART)?.let { Moment(s.time, "${s.key}|${it.key}") } }
             if (pairs.none { it.time > wide.last().time - SILENT }) return emptyList()
             return (pairs + wide.filter { w -> pairs.none { abs(it.time - w.time) <= OVERDUE } }.map { Moment(it.time, "|${it.key}") }).sortedBy { it.time }
         }
