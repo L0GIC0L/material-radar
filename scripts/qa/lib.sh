@@ -35,8 +35,15 @@ picture() {
 shot() {
   sleep 1
   picture "$1"
-  for _ in 1 2 3; do dump && break; sleep 1; done
+  for _ in 1 2 3 4 5 6; do dump && break; sleep 1; done
   if [ -f "$OUT/ui.xml" ]; then python3 "$HERE/ui.py" summary "$OUT/ui.xml" >"$OUT/$1.txt"; else fail "no UI dump for $1"; fi
+}
+
+# A film of $2 seconds, since pictures do not tell whether something moves smoothly. Not every emulator can make one.
+film() {
+  adb shell screenrecord --time-limit "$2" --bit-rate 16000000 /sdcard/film.mp4 >/dev/null 2>&1
+  adb pull /sdcard/film.mp4 "$OUT/$1.mp4" >/dev/null 2>&1 && log "film $1.mp4"
+  adb shell rm -f /sdcard/film.mp4 >/dev/null 2>&1
 }
 
 # Taps the node whose text or description is $1 (pass --contains to match part of it).

@@ -60,6 +60,33 @@ crown() {
   log "turned the crown by $1"
   sleep 2
 }
+# The weather service turns away whoever asks too often, and shares of what is asked from here come from others on the same network.
+ask_again() {
+  for _ in 1 2 3 4 5 6; do
+    dump
+    find_node "Try again" >/dev/null || return 0
+    log "the weather service is busy"
+    sleep 25
+    tap "Try again"; sleep 5
+  done
+}
+# A finger that comes from the left edge, which is how one goes back on a watch.
+swipe_back() { adb shell input swipe 1 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 300; sleep 2; }
+# Writes $1 on the system's page for that and sends it. The keyboard cannot be read from outside: some take the Enter key
+# for sending, with others one has to touch the arrow at the upper right. When it was the wrong way, the page is back.
+write() {
+  local xy way ways="enter arrow"
+  [ "$API" -ge 35 ] && ways="arrow enter"
+  for way in $ways; do
+    # Most ask first how one would like to write, and the keyboard asks the first time whether it may read the contacts.
+    dump; xy=$(find_node "Keyboard" --contains) && adb shell input tap $xy && sleep 3
+    dump; xy=$(find_node "Deny") && adb shell input tap $xy && sleep 3
+    adb shell input text "$1"; sleep 2; picture "08-written-$way"
+    if [ "$way" = enter ]; then adb shell input keyevent KEYCODE_ENTER; else adb shell input tap $((W * 83 / 100)) $((H * 29 / 100)); fi
+    sleep 4
+    dump; find_node "Keyboard" --contains >/dev/null || { log "sent by $way"; return 0; }
+  done
+}
 # Whether the screen looks different in two pictures.
 differ() { if cmp -s "$OUT/$1.png" "$OUT/$2.png"; then fail "$3"; else log "ok: $1 and $2 differ"; fi; }
 # Asks Wear OS for something to be tried out: $1 is SURFACE or SYSUI, then the operation and what it needs.
@@ -91,25 +118,23 @@ expect "Where are you?" && shot 01-welcome
 # The emulator is in Baton Rouge. Only a position that arrives while the app looks for one counts.
 (for _ in $(seq 1 60); do adb emu geo fix -91.1874 30.4515; sleep 1; done) >/dev/null 2>&1 &
 tap "Use my location" && sleep 2 && shot 02-permission
-tap "While using" --contains
+scroll_to "While using" --contains; tap "While using" --contains
+sleep 5; ask_again
 expect "Feels like" --contains && sleep 4
 shot 03-weather
 for n in 1 2 3 4 5 6 7 8; do scroll_down; shot "04-more-$n"; done
 to_top
-scroll_to "Next hours" && tap "Next hours" && expect "Hours" && shot 05-hours && back
+scroll_to "Next hours" && tap "Next hours" && expect "Hours" && shot 05-hours && swipe_back
 scroll_to "Next days" && tap "Next days" && expect "14 days" && shot 06-days && back
 
 # ---- Places ------------------------------------------------------------------------------------------------
 scroll_to "Places" && tap "Places" && shot 07-places
 scroll_to "Add a place" && tap "Add a place" && sleep 4 && shot 08-writing
-# Some watches ask first how one would like to write.
-dump; xy=$(find_node "Keyboard" --contains) && adb shell input tap $xy && sleep 3 && shot 08-writing-keys
-adb shell input text "Pittsburgh"; sleep 2; shot 08-written
-adb shell input keyevent KEYCODE_ENTER; sleep 3
-dump; for done in "Send" "Done"; do xy=$(find_node "$done") && adb shell input tap $xy && sleep 3 && break; done
+write "Pittsburgh"
 expect "Pennsylvania" --contains && shot 09-found
 # The page is headed Pittsburgh as well; the state is only on the button.
-tap "Pennsylvania" --contains && expect "Feels like" --contains && sleep 3 && shot 10-second-place
+tap "Pennsylvania" --contains && sleep 3 && ask_again
+expect "Feels like" --contains && sleep 3 && shot 10-second-place
 
 # ---- Radar -------------------------------------------------------------------------------------------------
 # The loop plays by itself, so its first pictures are taken without reading the screen.
@@ -117,6 +142,7 @@ open_at true
 sleep 14
 picture 11-radar-first
 sleep 1; picture 11-radar-later
+film 11-radar 8
 # A touch brings the buttons back. The one in the middle of the lower edge halts the loop, and then all can be read.
 adb shell input tap $((W / 2)) $((H / 2)); sleep 1; picture 11-radar-buttons
 adb shell input tap $((W / 2)) $((H * 78 / 100)); sleep 2
@@ -135,11 +161,13 @@ expect "Radar pictures" && tap "Layers" && shot 18-layers
 tap "Map" && scroll_to "Light" && tap "Light" && shot 18-map-styles
 back; back
 expect "Radar pictures" && sleep 6 && shot 19-radar-light
-adb shell input swipe 1 $((H / 2)) $((W * 9 / 10)) $((H / 2)) 300; sleep 1.5
+swipe_back
+# The list behind is where it was left.
+to_top
 expect "Feels like" --contains && shot 20-left-by-swipe
 
 # ---- Settings ----------------------------------------------------------------------------------------------
-scroll_to "Settings" && tap "Settings" && expect "Look" && shot 21-settings
+scroll_to "Settings" && tap "Settings" && expect "Temperature" && shot 21-settings
 scroll_to "Accent color" && tap "Accent color" && shot 22-accent
 
 # ---- Tiles -------------------------------------------------------------------------------------------------
@@ -151,14 +179,17 @@ for tile in WeatherTile DaysTile RadarTile; do
   if wear SURFACE add-tile --ecn component "$PKG/$CODE.glance.$tile"; then
     index=$(echo "$ANSWER" | grep -oE "Index=\[[0-9]+\]" | grep -oE "[0-9]+")
     show_tile "${index:-0}"; sleep 8
-    # After a key was pressed, the system marks what can be tapped; a finger that comes and is gone again ends that.
-    adb shell "input motionevent DOWN $((W / 2)) $((H / 2)); input motionevent CANCEL $((W / 2)) $((H / 2))" >/dev/null 2>&1
+    # After a key was pressed, the system marks what can be tapped; a finger that slides a little ends that.
+    adb shell input swipe $((W / 2)) $((H / 2)) $((W / 2)) $((H * 6 / 10)) 120; sleep 1
     picture "30-$tile"
     expect "Baton Rouge" --contains
   else
     fail "$tile could not be added"
   fi
 done
+# The radar's picture is made in the background, and only with it comes the name of those who drew the map.
+show_tile "${index:-0}"; sleep 3
+expect "OpenStreetMap" --contains && picture 30-RadarTile-made
 show_tile "${index:-0}"; sleep 3
 adb shell input tap $((W / 2)) $((H / 2)); sleep 6
 expect "Radar pictures" && picture 31-opened-by-tile
@@ -186,12 +217,12 @@ adb shell am force-stop "$PKG"
 start
 expect "Feels like" --contains && shot 50-second-start
 # Without a connection, what was loaded stays.
-adb shell svc wifi disable; adb shell svc data disable; sleep 2
+adb shell svc wifi disable; adb shell svc data disable; adb shell cmd connectivity airplane-mode enable; sleep 3
 adb shell am force-stop "$PKG"
 start
 expect "Feels like" --contains && shot 51-offline
 open_at true; sleep 5; picture 52-offline-radar
-adb shell svc wifi enable; adb shell svc data enable
+adb shell cmd connectivity airplane-mode disable; adb shell svc wifi enable; adb shell svc data enable
 
 check_log
 finish

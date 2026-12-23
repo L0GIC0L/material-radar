@@ -1,7 +1,9 @@
 package com.l0gic0l.materialradar.wear.ui
 
+import android.graphics.Rect
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -21,6 +23,7 @@ import androidx.compose.ui.test.performRotaryScrollInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.children
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LoopLength
 import com.l0gic0l.materialradar.data.MapStyle
@@ -39,6 +42,7 @@ import com.l0gic0l.materialradar.wear.SMALL
 import java.time.Instant
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -137,6 +141,19 @@ class RadarPageTest : OnWatch() {
         assertEquals("nothing of it is for the map", emptyList<Float>(), map.touched)
         named("Radar pictures").assertDoesNotExist()
         compose.onNodeWithText("Feels like", substring = true).assertIsDisplayed()
+    }
+
+    /** Wear OS 6 waits for the swipe that goes back by itself, except where an app asks it not to. */
+    @Test fun onlyTheTimelineIsKeptFromTheSystem() {
+        radar()
+        fun all(view: View): List<View> = listOf(view) + ((view as? ViewGroup)?.children?.flatMap(::all).orEmpty())
+        val kept = compose.runOnIdle { all(compose.activity.window.decorView).flatMap { it.systemGestureExclusionRects } }
+        val high = compose.onRoot().fetchSemanticsNode().size.height
+        // Up to Wear OS 5 the library looks out for the swipe, and keeps the system from doing so all over the screen.
+        val own = kept - Rect(0, 0, high, high)
+        assertEquals("one is the library's: $kept", 1, own.size)
+        assertTrue("the ring from end to end: $own", listOf(139, 90, 41).all { d -> edge(d, 14f).let { own.single().contains(it.x.roundToInt(), it.y.roundToInt()) } })
+        assertTrue("not where a finger swipes back: $own", own.single().top > high * 0.6)
     }
 
     @Test fun anyOtherSwipeMovesTheMap() {

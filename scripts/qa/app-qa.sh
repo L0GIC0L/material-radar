@@ -70,6 +70,7 @@ open_at radar
 sleep 12
 picture 08-radar-first
 sleep 1; picture 08-radar-later
+film 08-radar 8
 
 if [ "$PHONE" = pixel_fold ]; then
   adb shell cmd device_state print-states | tee "$OUT/states.txt"

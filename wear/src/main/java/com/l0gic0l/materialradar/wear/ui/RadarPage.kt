@@ -223,7 +223,8 @@ private fun TimeRing(state: LoopState, strip: List<Int>, says: String, onSeek: (
     val grown by animateFloatAsState(if (held) 1f else 0f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "held")
     val loaded by animateFloatAsState(if (count == 0) 0f else 1f, MaterialTheme.motionScheme.slowEffectsSpec(), label = "there")
     Canvas(
-        modifier.clip(RingShape).systemGestureExclusion()
+        // Only from here is no swipe to go back: Wear OS 6 looks out for one by itself, and has to get it everywhere else.
+        modifier.clip(RingShape).systemGestureExclusion { c -> c.size.let { Rect(0f, it.height * 0.69f, it.width.toFloat(), it.height.toFloat()) } }
             .semantics {
                 contentDescription = "Radar pictures"
                 stateDescription = says
