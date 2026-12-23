@@ -36,7 +36,9 @@ class SourcesTest {
                     "layers=conus_pcpn_typ" in url -> "radar/noaa_type.png"
                     "layers=conus_neet_v18" in url -> "radar/noaa_tops.png"
                     "_bvel" in url -> "radar/velocity.png"
-                    "refd_0000.json" in url -> return """{"model_init_utc": "2026-12-22T22:00:00Z", "forecast_minute": 0.0}""".encodeToByteArray()
+                    // A new run comes in hour by hour. This one has got as far as the sixth.
+                    "refd_0000.json" in url || "refd_0360.json" in url -> return """{"model_init_utc": "2026-12-22T23:00:00Z", "forecast_minute": 0.0}""".encodeToByteArray()
+                    "refd_1080.json" in url -> return """{"model_init_utc": "2026-12-22T22:00:00Z", "forecast_minute": 1080.0}""".encodeToByteArray()
                     "hrrr::REFP" in url -> "radar/hrrr_type.png"
                     "hrrr::REFD" in url -> "radar/iem_dbz.png"
                     else -> throw WebError(404)
@@ -93,6 +95,7 @@ class SourcesTest {
         assertTrue((0 until 256).all { frame.data[100 * 512 + it] == frame.data[100 * 512 + 256 + it] })
     }
 
+    /** Of the newest run that is there from the first hour to the last. */
     @Test fun forecastTimes() = runTest {
         val moments = Hrrr(typed = true).moments(web)
         assertEquals(73, moments.size)

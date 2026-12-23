@@ -54,6 +54,9 @@ class OverlayFeed(
     private val done = mutableMapOf<Overlay, Pair<For, Long>>()
     private val running = mutableMapOf<Overlay, Loading>()
 
+    /** Seconds until those that failed are asked for again. */
+    private val waits = mutableMapOf<Overlay, Long>()
+
     fun configure(overlays: Set<Overlay>, units: Units, zone: ZoneId, home: Pair<String, LatLon>?) {
         this.overlays = overlays
         this.units = units
@@ -109,8 +112,10 @@ class OverlayFeed(
             false
         }
         _state.update { it.copy(failed = if (ok) it.failed - o else it.failed + o) }
-        // What failed is asked for again in a minute.
-        done[o] = what to if (ok) clock() else clock() - Overlays.period(o) + RETRY
+        // A lost connection is often back at once; a service that is down gets more and more time.
+        val wait = if (ok) null else minOf(waits[o]?.let { it * 2 } ?: AGAIN, MOST)
+        if (wait == null) waits -= o else waits[o] = wait
+        done[o] = what to clock() - if (wait == null) 0 else Overlays.period(o) - wait
         running -= o
     }
 
@@ -118,7 +123,8 @@ class OverlayFeed(
         /** Milliseconds between two looks at what is due. */
         const val TICK = 15_000L
 
-        /** Seconds. */
-        const val RETRY = 60L
+        /** Seconds after the first failure, and in the end. */
+        const val AGAIN = 10L
+        const val MOST = 60L
     }
 }

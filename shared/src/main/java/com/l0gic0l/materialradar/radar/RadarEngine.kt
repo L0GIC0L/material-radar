@@ -629,9 +629,9 @@ class RadarEngine(
         if (layer == Layer.RADAR && resting) return _state.value.slot?.let { frame(plan, it) }?.let { Scene(it) }
         if (head.fade == 0f) return scene(plan, layer, head.time)
         val stops = stops(plan, Layer.RADAR)
-        fun at(stop: Stop) = scene(plan, layer, stop.time.toDouble())?.let { if (it.other != null && it.share > 0.5f) it.other else it.one }
-        val last = at(stops.last())
-        val first = at(stops.first())
+        fun at(time: Double) = scene(plan, layer, time)?.let { if (it.other != null && it.share > 0.5f) it.other else it.one }
+        val last = at(head.end)
+        val first = at(stops.first().time.toDouble())
         return if (last == null || first == null || last === first) (if (head.fade < 0.5f) last else first)?.let { Scene(it) } else Scene(last, first, head.fade)
     }
 

@@ -66,10 +66,13 @@ needs few pixels and the pictures are reused while panning. Since 1.1.0 the near
 close-up, see [Sharper radar](2026-12-23-sharper-radar-design.md).
 
 A picture is kept on disk for six hours, so what an address shows must never change. That is why the forecast is asked
-for by the hour its model run started, and not as the latest one, which is another every hour.
+for by the hour its model run started, and not as the latest one, which is another every hour. A run comes in within
+about a minute and a half, from the first hour to the last; the file of the last one says which is the newest that is
+whole.
 
 The radar waits for no other service. Its own pictures come first; the forecast, the clouds and the lightning join in
-as soon as their services answer, and what is known of them holds while a service is silent.
+as soon as their services answer, and what is known of them holds while a service is silent. Whatever failed is asked
+for again after 10 seconds, then less and less, up to once a minute.
 
 ### Layouts
 

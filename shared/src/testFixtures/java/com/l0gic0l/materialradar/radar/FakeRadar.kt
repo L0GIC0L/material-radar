@@ -61,7 +61,7 @@ class FakeRadar(private val now: () -> Long) : Web {
             "GetCapabilities" in url && "satellite" in url -> layers("goes_longwave_imagery", times = times(300, 78))
             "GetCapabilities" in url && "lightning" in url -> layers("ldn_lightning_strike_density", times = times(900, 16, late = 900))
             "weather-maps.json" in url -> """{"host":"https://tilecache.rainviewer.com","radar":{"past":[${(12 downTo 0).joinToString(",") { ((now() / 600 - it) * 600).let { t -> "{\"time\":$t,\"path\":\"/v2/radar/$t\"}" } }}]}}"""
-            "refd_0000.json" in url -> """{"model_init_utc": "${Instant.ofEpochSecond(run)}"}"""
+            "refd_1080.json" in url -> """{"model_init_utc": "${Instant.ofEpochSecond(run)}"}"""
             else -> null
         }
         if (text != null) return text.encodeToByteArray()

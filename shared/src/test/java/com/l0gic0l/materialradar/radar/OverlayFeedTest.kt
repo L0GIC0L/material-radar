@@ -116,6 +116,27 @@ class OverlayFeedTest {
         assertTrue(feed.state.value.failed.isEmpty())
     }
 
+    /** Warnings are nothing to wait a minute for. */
+    @Test fun afterAFailureItAsksAgainSoon() = runTest {
+        offline = true
+        val feed = feed(Overlay.WARNINGS)
+        wait(5)
+        assertEquals(setOf(Overlay.WARNINGS), feed.state.value.failed)
+        offline = false
+        wait(15)
+        assertTrue(feed.state.value.failed.isEmpty())
+        assertTrue(feed.state.value.marks.getValue(Overlay.WARNINGS).isNotEmpty())
+    }
+
+    @Test fun whatStaysDownIsLeftAlone() = runTest {
+        offline = true
+        feed(Overlay.QUAKES)
+        wait(300)
+        val soon = count("2.5_day")
+        wait(600)
+        assertTrue("about once a minute: ${count("2.5_day") - soon}", count("2.5_day") - soon in 8..10)
+    }
+
     @Test fun outOfSightItRests() = runTest {
         val feed = feed(Overlay.WARNINGS)
         wait(1)

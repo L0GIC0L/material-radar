@@ -250,7 +250,7 @@ class RadarEngineTest {
     /** The forecast and the clouds come from other services, which at times take half a minute to say anything. */
     @Test fun theRadarWaitsForNobodyElse() = runTest {
         val engine = engine(RadarPrefs(ahead = LookAhead.SHORT, satellite = SatelliteKind.INFRARED))
-        web.slow += mapOf("refd_0000.json" to 25_000L, "satellite/wms?service=WMS&version=1.3.0&request=GetCap" to 20_000L)
+        web.slow += mapOf("refd_1080.json" to 25_000L, "satellite/wms?service=WMS&version=1.3.0&request=GetCap" to 20_000L)
         wait(6)
         val s = engine.state.value
         assertEquals((0..12).toSet(), s.loaded)
@@ -268,7 +268,7 @@ class RadarEngineTest {
         fun ahead() = engine.state.value.let { s -> s.loaded.count { s.slots[it].ahead } }
         wait(72)
         assertTrue(ahead() > 10)
-        web.slow["refd_0000.json"] = 25_000
+        web.slow["refd_1080.json"] = 25_000
         var least = 99
         repeat(60) { wait(1); least = minOf(least, ahead()) }
         assertTrue("$least", least > 10)

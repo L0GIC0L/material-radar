@@ -168,6 +168,29 @@ class GlidingTest {
         assertEquals(storm(slots.first().time.toDouble()), back.last().storm, 3.0)
     }
 
+    /** The pictures of the forecast come when the loop already plays. On its way back it shows no storm that nobody has seen yet. */
+    @Test fun whatJoinsWhileItFadesIsNotInThePicture() = runTest {
+        var during = 0
+        for (late in 1100L..1500L step 40) {
+            val (engine, film) = engine(RadarPrefs(ahead = LookAhead.SHORT))
+            web.slow["tile.py"] = late
+            until("it plays") { engine.state.value.playing }
+            val newest = engine.state.value.newest
+            film.shots.clear()
+            until("somewhere else") { engine.at.value != newest.toFloat() }
+            // Those that were there in time are played first.
+            if (engine.at.value == 0f) {
+                val came = engine.state.value.loaded.any { it > newest }
+                until("under way") { engine.at.value > 0.5f }
+                if (came) during++
+                val farthest = film.rain.maxOf { it.storm }
+                assertEquals("$late ms", storm(engine.state.value.slots[newest].time.toDouble()), farthest, 3.0)
+            }
+            engine.active(false)
+        }
+        assertTrue("$during times they came while it faded", during > 1)
+    }
+
     /** A forecast for eighteen hours would take forever at the pace of what was measured. */
     @Test fun theForecastGoesByInSteps() = runTest {
         for (ahead in listOf(LookAhead.SHORT, LookAhead.LONG)) {

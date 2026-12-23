@@ -183,7 +183,8 @@ class Hrrr(private val typed: Boolean) : RadarSource {
     override val grid get() = 256
 
     override suspend fun moments(web: Web): List<Moment> {
-        val run = Instant.parse(StateJson.parseToJsonElement(web.text("https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refd_0000.json", RadarSource.NEWS * 4)).jsonObject.getValue("model_init_utc").jsonPrimitive.content)
+        // A new run comes in within a minute or two, from the first hour to the last. The last one has it when all of it is there.
+        val run = Instant.parse(StateJson.parseToJsonElement(web.text("https://mesonet.agron.iastate.edu/data/gis/images/4326/hrrr/refd_1080.json", RadarSource.NEWS * 4)).jsonObject.getValue("model_init_utc").jsonPrimitive.content)
         // Pictures are kept for longer than a run is the newest, so each has to say which one it is from.
         return (0..1080 step 15).map { Moment(run.epochSecond + it * 60, "F%04d-%s".format(Locale.US, it, RUN.format(run.atOffset(ZoneOffset.UTC)))) }
     }

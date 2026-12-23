@@ -13,6 +13,10 @@ internal class Playhead {
     /** How much of the first picture is already seen in the last one, on the way back; else 0. */
     var fade = 0f
 
+    /** The time of the picture it comes back from. Others may have joined behind it since. */
+    var end = 0.0
+        private set
+
     /** Goes on for [ms] over the [stops] at a [pace] of so many steps per second, and says how long it rests where it then is. */
     fun go(ms: Double, stops: List<Stop>, pace: Float): Long {
         if (stops.isEmpty()) return IDLE
@@ -33,6 +37,7 @@ internal class Playhead {
             if (b == stops.last()) return END
         }
         // There is no way from the last picture to the first one that anything could have moved. One fades into the other.
+        if (fade == 0f) end = time
         fade += (left / FADE).toFloat()
         if (fade >= 0.5f) time = stops.first().time.toDouble()
         if (fade >= 1f) fade = 0f
