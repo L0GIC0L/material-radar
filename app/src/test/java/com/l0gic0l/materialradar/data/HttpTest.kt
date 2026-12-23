@@ -46,6 +46,17 @@ class HttpTest {
         try { http.text(url); fail() } catch (e: WebError) { assertEquals(429, e.code) }
     }
 
+    /** On the road a connection is dropped now and then; the next one mostly holds. */
+    @Test fun asksOnceMoreWhenTheConnectionIsDropped() = runBlocking {
+        fun drop() = server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        drop()
+        // Closed after it, because OkHttp has a second try of its own for a connection it uses again.
+        server.enqueue(MockResponse().setBody("well").setHeader("Connection", "close"))
+        assertEquals("well", http.text(url))
+        repeat(3) { drop() }
+        try { http.text(url); fail() } catch (e: java.io.IOException) { assertEquals("not again and again", 4, server.requestCount) }
+    }
+
     @Test fun givingUpStopsTheTransfer() = runBlocking {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
         val job = async { http.text(url) }

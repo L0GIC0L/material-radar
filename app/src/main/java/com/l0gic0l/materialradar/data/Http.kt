@@ -2,6 +2,8 @@ package com.l0gic0l.materialradar.data
 
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -35,7 +37,16 @@ class Http(cacheDir: File) : Web {
         .cache(Cache(File(cacheDir, "http"), 160L shl 20))
         .connectTimeout(12, TimeUnit.SECONDS).readTimeout(25, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS)
         .dispatcher(Dispatcher().apply { maxRequests = 24; maxRequestsPerHost = 8 })
-        .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", AGENT).build()) }
+        .addInterceptor { chain ->
+            val request = chain.request().newBuilder().header("User-Agent", AGENT).build()
+            try {
+                chain.proceed(request)
+            } catch (e: IOException) {
+                // A connection that was dropped is worth another try. No connection, or a wait that was too long, is not.
+                if (chain.call().isCanceled() || e is InterruptedIOException || e is UnknownHostException) throw e
+                chain.proceed(request)
+            }
+        }
         .addNetworkInterceptor { chain ->
             val response = chain.proceed(chain.request())
             val keep = chain.request().tag(Keep::class.java)
