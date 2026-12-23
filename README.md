@@ -20,8 +20,8 @@ foldables and tablets, and there is an app for watches with Wear OS. No ads, no 
   <img src="fastlane/metadata/android/en-US/images/sevenInchScreenshots/2.jpg" width="36.8%" alt="A half-folded phone standing like a laptop, with the map above the hinge and its tools below it">
 </p>
 
-**[Download the APKs](https://github.com/L0GIC0L/material-radar/releases/latest)**: `material-radar.apk` for Android 8.0
-or later, `material-radar-wear.apk` for watches with Wear OS 3 or later
+**[Download the APKs](https://github.com/L0GIC0L/material-radar/releases/latest)**: `material-radar-(version).apk` for Android
+8.0 or later, `material-radar-wear-(version).apk` for watches with Wear OS 3 or later
 
 > Material Radar is no replacement for the emergency alerts of your phone. Its warnings can come late, or not at all.
 
@@ -71,7 +71,7 @@ The app for Wear OS works by itself: it needs neither the phone nor Google's ser
 - Four complications for the watch face: temperature, rain, UV index and wind.
 
 There is no store for it yet, so it goes onto the watch [through adb](https://developer.android.com/training/wearables/get-started/debug-wifi):
-`adb install material-radar-wear.apk`.
+`adb install` and the name of its file.
 
 Other watches and bands get the weather from the phone app through [Gadgetbridge](https://gadgetbridge.org/): now, 72 hours and two
 weeks for all your places, after every update.
@@ -98,7 +98,7 @@ the phone send the weather to Gadgetbridge.
 | [Open-Meteo](https://open-meteo.com/) | Forecasts, air quality and the search for places (CC BY 4.0) |
 | [National Weather Service](https://www.weather.gov/), [SPC](https://www.spc.noaa.gov/), [WPC](https://www.wpc.ncep.noaa.gov/), [NHC](https://www.nhc.noaa.gov/), [AWC](https://aviationweather.gov/) | Warnings, outlook, fronts, hurricanes, airports |
 | [NOAA MRMS and NEXRAD](https://opengeo.ncep.noaa.gov/), [nowCOAST](https://nowcoast.noaa.gov/) | Radar, satellite pictures and lightning |
-| [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/) | Radar archive, HRRR radar, storm tracks and reports |
+| [Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/) | Radar archive, HRRR radar; the warnings on the map, storm tracks and reports |
 | [RainViewer](https://www.rainviewer.com/) | Radar outside the US |
 | [PacIOOS](https://www.pacioos.hawaii.edu/), [USGS](https://earthquake.usgs.gov/), [NIFC](https://data-nifc.opendata.arcgis.com/) | Wind, earthquakes, wildfires |
 | [OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/), [Sentinel-2 cloudless by EOX](https://s2maps.eu/), [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | The maps |
