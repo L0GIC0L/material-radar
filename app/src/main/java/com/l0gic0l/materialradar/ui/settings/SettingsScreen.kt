@@ -3,7 +3,9 @@
 package com.l0gic0l.materialradar.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -91,6 +93,9 @@ import com.l0gic0l.materialradar.ui.rememberNow
 import com.l0gic0l.materialradar.ui.tell
 import com.l0gic0l.materialradar.ui.theme.LocalUnits
 import com.l0gic0l.materialradar.ui.theme.tint
+import com.l0gic0l.materialradar.widget.Widgets
+import com.l0gic0l.materialradar.work.Notices
+import com.l0gic0l.materialradar.work.Notifier
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -280,6 +285,12 @@ private fun SettingsFrame(app: AppModel, messages: SnackbarHostState, content: @
         restore = { openFile.launch(arrayOf("*/*")) },
         pick = { picking = it }, notify = notify, follow = follow,
         browse = { url -> runCatching { browser.openUri(url) }.onFailure { app.say("No app can open $url") } },
+        sample = {
+            val notice = state.pages.firstOrNull()?.let { p -> reports[p.id]?.let { r -> r.forecast?.let { f -> Notices.briefing(p, f, r.alerts, now.atZone(f.zoneId), units) } } }
+            if (notice == null) app.say("There is no forecast to tell yet") else Notifier(context).show(notice, state.prefs, now)
+        },
+        sounds = { runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+        widget = { radar -> if (!Widgets.offer(context, radar)) scope.launch { messages.tell("Hold an empty spot on your home screen and pick “Widgets”") } },
     )
     val last = reports.values.mapNotNull { it.forecast?.fetchedAt }.maxOrNull()
     content(settingsPages(state.prefs, actions, units, version, if (last == null) "Not yet" else Words.age(Instant.ofEpochSecond(last), now)))

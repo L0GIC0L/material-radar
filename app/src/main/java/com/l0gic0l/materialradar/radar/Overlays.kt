@@ -14,6 +14,7 @@ import com.l0gic0l.materialradar.data.Web
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -95,10 +96,9 @@ object Overlays {
         fun ask(url: String) = async { web.text(url, age) }
         when (overlay) {
             Overlay.WARNINGS -> {
-                // Looking back, the service is asked for what was in force then.
-                val at = past?.let { "?ts=$it" }.orEmpty()
-                val watches = ask("$IEM/json/spcwatch.py$at")
-                val warnings = ask("$IEM/geojson/sbw.geojson$at")
+                // Looking back, the service is asked for what was in force then, by each door in its own way.
+                val watches = ask("$IEM/json/spcwatch.py" + past?.let { "?ts=" + TWELVE_DIGITS.format(it.atOffset(ZoneOffset.UTC)) }.orEmpty())
+                val warnings = ask("$IEM/geojson/sbw.geojson" + past?.let { "?ts=$it" }.orEmpty())
                 val said = if (past == null) words else words.copy(now = past)
                 orNull { watches(watches.await(), said) }.orEmpty() + warnings(warnings.await(), said)
             }
@@ -438,6 +438,8 @@ object Overlays {
 
     private fun sentence(shouted: String) = shouted.lowercase().replaceFirstChar(Char::uppercase)
     private fun tenth(x: Double) = "%.1f".format(Locale.US, x)
+
+    private val TWELVE_DIGITS = DateTimeFormatter.ofPattern("yyyyMMddHHmm", Locale.US)
 
     private const val IEM = "https://mesonet.agron.iastate.edu"
     private const val NHC = "https://mapservices.weather.noaa.gov/tropical/rest/services/tropical/NHC_tropical_weather_summary/MapServer"

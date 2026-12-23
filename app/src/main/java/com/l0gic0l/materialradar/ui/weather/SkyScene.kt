@@ -3,6 +3,7 @@
 package com.l0gic0l.materialradar.ui.weather
 
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -19,12 +20,15 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -32,6 +36,10 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.Morph
 import com.l0gic0l.materialradar.core.Condition
@@ -77,15 +85,63 @@ data class SkyState(
     }
 }
 
-/** The color of the sky leans towards this one, whatever the theme. */
+/** The color of the sky leans towards the theme's, whatever that is. */
+private fun lookOf(s: SkyState, scheme: ColorScheme, dark: Boolean) = SkyLook.of(s.condition.sky, s.condition.strength, s.altitude, s.cloud, if (dark) scheme.primaryContainer else scheme.primary)
+
 @Composable
 internal fun skyLook(s: SkyState): SkyLook {
     val scheme = MaterialTheme.colorScheme
-    val lean = if (LocalDark.current) scheme.primaryContainer else scheme.primary
-    return remember(s.condition, s.altitude, s.cloud, lean) { SkyLook.of(s.condition.sky, s.condition.strength, s.altitude, s.cloud, lean) }
+    val dark = LocalDark.current
+    return remember(s, scheme.primary, scheme.primaryContainer, dark) { lookOf(s, scheme, dark) }
 }
 
 private class Speck(r: Random) { val x = r.nextFloat(); val y = r.nextFloat(); val z = r.nextFloat() }
+
+private val specks by lazy { Random(11).let { r -> List(130) { Speck(r) } } }
+private val sunny by lazy { Morph(MaterialShapes.Sunny, MaterialShapes.VerySunny) }
+private val cloudShapes by lazy { listOf(cloudShape(0), cloudShape(1), cloudShape(2)) }
+
+/** All of a scene that stays the same from one moment to the next, for a picture of [size]. */
+private class Scene(private val state: SkyState, private val look: SkyLook, private val hill: Color, size: Size, density: Density) {
+    private val w = size.width
+    private val h = size.height
+
+    /** The land takes a fifth of a low picture, and no more than a strip of a high one. */
+    private val land = minOf(h * 0.21f, with(density) { LAND.toPx() })
+    private val line = h - land * 0.95f
+    private val sky = Brush.verticalGradient(0f to look.top, 0.42f to look.middle, 0.68f to look.low, 0.98f to look.horizon, endY = line + 1)
+    private val lands = listOf(hillPath(w, h, land, 0f), hillPath(w, h, land * 0.71f, 2.6f), hillPath(w, h, land * 0.31f, 4.4f))
+    private val edge = edgePath(w, h, land * 0.3f)
+
+    /** Behind the text on the left the clouds are only a breath. */
+    private val cloudInk = Brush.horizontalGradient(0f to look.cloud.copy(alpha = 0.06f), 0.42f to look.cloud.copy(alpha = 0.1f), 0.78f to look.cloud.copy(alpha = 0.9f), 1f to look.cloud.copy(alpha = 0.95f), endX = w)
+
+    /** The scene [t] seconds in, moved aside by [s]. */
+    fun DrawScope.draw(t: Float, s: Float, full: Boolean, open: Boolean) {
+        drawRect(sky)
+        stars(specks, look, t, line, full)
+        translate(left = -s * 0.15f) { if (state.altitude > -1.2) sunDisc(state, look, sunny, t, line) else moonDisc(state, look, line) }
+        clouds(cloudShapes, look, cloudInk, t, state.wind, s)
+        if (state.condition.sky == Sky.FOG) fog(look, t, line)
+        if (full && state.condition.sky == Sky.THUNDER) lightning(t, line)
+        lands.forEachIndexed { i, path ->
+            translate(left = -s * (0.12f + 0.1f * i)) {
+                drawPath(path, lerp(look.horizon, hill, 0.4f + 0.3f * i))
+                if (i == 1) pines(w, h, land * 0.71f, lerp(hill, Color(0xFF07130F), 0.18f + 0.3f * look.night))
+            }
+        }
+        if (state.condition.wet) falling(state.condition, specks, t, state.wind, h, look, full)
+        if (open) drawPath(edge, Color.Black, blendMode = BlendMode.Clear)
+    }
+
+    companion object {
+        /** The hills have the theme's color; snow lies on them, and the night takes their color away. */
+        fun hill(state: SkyState, look: SkyLook, scheme: ColorScheme, dark: Boolean): Color {
+            val c = if (dark) lerp(scheme.primaryContainer, scheme.primary, 0.12f) else lerp(scheme.primary, scheme.primaryContainer, 0.42f)
+            return lerp(lerp(c, Color.White, if (state.condition.sky == Sky.SNOW) 0.55f else 0f), Color(0xFF0B1020), look.night * (if (dark) 0.35f else 0.45f))
+        }
+    }
+}
 
 /**
  * The sky with its weather, and hills in the theme's color that lead over to the page. It is still while it is
@@ -100,46 +156,29 @@ fun SkyScene(state: SkyState, modifier: Modifier = Modifier, active: Boolean = t
     val look = skyLook(state)
     val scheme = MaterialTheme.colorScheme
     val dark = LocalDark.current
-    val hill = remember(scheme.primary, scheme.primaryContainer, dark, look.night, state.condition.sky) {
-        val c = if (dark) lerp(scheme.primaryContainer, scheme.primary, 0.12f) else lerp(scheme.primary, scheme.primaryContainer, 0.42f)
-        lerp(lerp(c, Color.White, if (state.condition.sky == Sky.SNOW) 0.55f else 0f), Color(0xFF0B1020), look.night * (if (dark) 0.35f else 0.45f))
-    }
-    val specks = remember { Random(11).let { r -> List(130) { Speck(r) } } }
-    val sun = remember { Morph(MaterialShapes.Sunny, MaterialShapes.VerySunny) }
-    val clouds = remember { listOf(cloudShape(0), cloudShape(1), cloudShape(2)) }
+    val hill = remember(state, look, scheme.primary, scheme.primaryContainer, dark) { Scene.hill(state, look, scheme, dark) }
     Spacer(
         modifier.clipToBounds().graphicsLayer { compositingStrategy = if (open) CompositingStrategy.Offscreen else CompositingStrategy.Auto }.drawWithCache {
-            val w = size.width
-            val h = size.height
-            // The land takes a fifth of a low picture, and no more than a strip of a high one.
-            val land = minOf(h * 0.21f, LAND.toPx())
-            val line = h - land * 0.95f
-            val sky = Brush.verticalGradient(0f to look.top, 0.42f to look.middle, 0.68f to look.low, 0.98f to look.horizon, endY = line + 1)
-            val lands = listOf(hillPath(w, h, land, 0f), hillPath(w, h, land * 0.71f, 2.6f), hillPath(w, h, land * 0.31f, 4.4f))
-            val edge = edgePath(w, h, land * 0.3f)
-            // Behind the text on the left the clouds are only a breath.
-            val cloudInk = Brush.horizontalGradient(0f to look.cloud.copy(alpha = 0.06f), 0.42f to look.cloud.copy(alpha = 0.1f), 0.78f to look.cloud.copy(alpha = 0.9f), 1f to look.cloud.copy(alpha = 0.95f), endX = w)
-            onDrawBehind {
-                val t = seconds.floatValue * if (full) 1f else 0.45f
-                val s = slide() * w
-                drawRect(sky)
-                stars(specks, look, t, line, full)
-                translate(left = -s * 0.15f) { if (state.altitude > -1.2) sunDisc(state, look, sun, t, line) else moonDisc(state, look, line) }
-                clouds(clouds, look, cloudInk, t, state.wind, s)
-                if (state.condition.sky == Sky.FOG) fog(look, t, line)
-                if (full && state.condition.sky == Sky.THUNDER) lightning(t, line)
-                lands.forEachIndexed { i, path ->
-                    translate(left = -s * (0.12f + 0.1f * i)) {
-                        drawPath(path, lerp(look.horizon, hill, 0.4f + 0.3f * i))
-                        if (i == 1) pines(w, h, land * 0.71f, lerp(hill, Color(0xFF07130F), 0.18f + 0.3f * look.night))
-                    }
-                }
-                if (state.condition.wet) falling(state.condition, specks, t, state.wind, h, look, full)
-                if (open) drawPath(edge, Color.Black, blendMode = BlendMode.Clear)
-            }
+            val scene = Scene(state, look, hill, size, this)
+            onDrawBehind { with(scene) { draw(seconds.floatValue * if (full) 1f else 0.45f, slide() * size.width, full, open) } }
         },
     )
 }
+
+/** The same as a still picture, for widgets. [round] cuts its corners off. */
+internal fun skyPicture(state: SkyState, scheme: ColorScheme, dark: Boolean, size: DpSize, density: Density, round: Dp = 0.dp): ImageBitmap = with(density) {
+    val pixels = Size(size.width.toPx(), size.height.toPx())
+    val out = ImageBitmap(pixels.width.toInt().coerceAtLeast(1), pixels.height.toInt().coerceAtLeast(1))
+    val look = lookOf(state, scheme, dark)
+    val scene = Scene(state, look, Scene.hill(state, look, scheme, dark), pixels, this)
+    CanvasDrawScope().draw(this, LayoutDirection.Ltr, Canvas(out), pixels) {
+        clipPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, pixels), CornerRadius(round.toPx()))) }) { with(scene) { draw(MOMENT, 0f, full = false, open = false) } }
+    }
+    out
+}
+
+/** A moment, in seconds, at which nothing stands in a corner. */
+private const val MOMENT = 3f
 
 /** How high the hills reach at most. */
 internal val LAND = 88.dp
@@ -205,8 +244,11 @@ private fun DrawScope.stars(specks: List<Speck>, look: SkyLook, t: Float, line: 
     }
 }
 
+/** In a low picture, such as a widget's, the sun and the moon are smaller, and keep away from the text and the upper edge. */
+private val DrawScope.small get() = (size.height / 200.dp.toPx()).coerceIn(0.5f, 1f)
+
 /** Where the sun or the moon stands: right of the text, and the higher the closer it is to the middle of its way. */
-private fun DrawScope.station(course: Float, high: Float, line: Float) = Offset(size.width * (0.7f + 0.22f * course), line * (0.93f - 0.66f * high.coerceIn(0f, 1f)))
+private fun DrawScope.station(course: Float, high: Float, line: Float) = small.let { s -> Offset(size.width * (0.7f + 0.1f * (1 - s) + (0.14f + 0.08f * s) * course), line * (0.93f - 0.66f * s * high.coerceIn(0f, 1f))) }
 
 private fun DrawScope.sunDisc(s: SkyState, look: SkyLook, sun: Morph, t: Float, line: Float) {
     val seen = (1 - (look.cover - 0.45f) / 0.5f).coerceIn(0f, 1f)
@@ -216,7 +258,7 @@ private fun DrawScope.sunDisc(s: SkyState, look: SkyLook, sun: Morph, t: Float, 
     val glow = size.minDimension * (0.42f + 0.1f * look.dusk)
     drawCircle(Brush.radialGradient(listOf(lerp(lerp(Color(0xFFFFEDB8), Color(0xFFFFB07A), look.dusk), look.horizon, 0.8f * (1 - seen)).copy(alpha = 0.3f + 0.36f * seen), Color.Transparent), c, glow), glow, c)
     if (seen <= 0f) return
-    val r = 34.dp.toPx()
+    val r = 34.dp.toPx() * small
     val beat = (sin(t * 1.1f) + 1) / 2
     translate(c.x - r, c.y - r) { drawPath(morphPath(sun, beat, Size(2 * r, 2 * r), t * 9f), warm, alpha = seen) }
     drawCircle(lerp(Color(0xFFFFF3C9), Color(0xFFFFD0A8), look.dusk), r * 0.58f, c, alpha = seen)
@@ -228,7 +270,7 @@ private fun DrawScope.moonDisc(s: SkyState, look: SkyLook, line: Float) {
     val c = station(s.course, 0.55f + 0.45f * sin(s.course * PI.toFloat()), line)
     val glow = size.minDimension * 0.36f
     drawCircle(Brush.radialGradient(listOf(Color(0xFFC9D4FF).copy(alpha = 0.06f + 0.22f * seen), Color.Transparent), c, glow), glow, c)
-    if (seen > 0f) moon(s.moon, s.south, c, 25.dp.toPx(), seen, look.top)
+    if (seen > 0f) moon(s.moon, s.south, c, 25.dp.toPx() * small, seen, look.top)
 }
 
 /** Dark plains on the moon: how far right of the middle and above it, and how wide, as parts of the radius. */

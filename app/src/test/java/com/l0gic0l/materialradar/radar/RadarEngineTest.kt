@@ -3,6 +3,7 @@ package com.l0gic0l.materialradar.radar
 import android.graphics.Bitmap
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LookAhead
+import com.l0gic0l.materialradar.data.LoopStep
 import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.Problem
 import com.l0gic0l.materialradar.data.Product
@@ -112,6 +113,15 @@ class RadarEngineTest {
             it.configure(prefs, Tones(0xFF6750A4.toInt(), 0xFF7D5260.toInt(), 0xFFB3261E.toInt(), dark = true))
             it.look(Viewport(at, zoom, 300f, 400f))
             it.active(true)
+        }
+    }
+
+    /** One that nobody looks at. */
+    private fun TestScope.resting(): RadarEngine {
+        web = FakeRadar { start + testScheduler.currentTime / 1000 }
+        return RadarEngine(web, backgroundScope, StandardTestDispatcher(testScheduler)) { start + testScheduler.currentTime / 1000 }.also {
+            it.screen = screen
+            it.configure(RadarPrefs(step = LoopStep.COARSE, ahead = LookAhead.OFF), Tones(0xFF6750A4.toInt(), 0xFF7D5260.toInt(), 0xFFB3261E.toInt(), dark = true))
         }
     }
     private fun TestScope.wait(seconds: Int) { advanceTimeBy(seconds * 1000L); runCurrent() }
@@ -317,5 +327,39 @@ class RadarEngineTest {
         engine.screen = other
         wait(1)
         assertTrue(other.layers[Layer.RADAR] != null)
+    }
+
+    /** For a widget there is no map to paint on, and nobody who would look while it loads. */
+    @Test fun theLoopAsPicturesOfTheirOwn() = runTest {
+        val engine = resting()
+        val view = Viewport(pittsburgh, 6.0, 300f, 200f)
+        web.noaa = 0xFF0B880F.toInt()
+        val stills = engine.stills(view)
+        assertEquals(7, stills.size)
+        assertEquals("from the oldest to the newest", stills.map { it.time }.sorted(), stills.map { it.time })
+        assertTrue(stills.last().time > start - 180)
+        assertTrue(stills.all { it.window.covers(view) && it.picture.width == it.window.width && it.picture.height == it.window.height })
+        assertEquals("NOAA", stills.last().credit)
+        assertEquals("each is a picture of its own", 7, stills.map { it.picture }.distinctBy { System.identityHashCode(it) }.size)
+        assertTrue("rain is green", (stills.last().picture.getPixel(150, 100) shr 8 and 255) > 100)
+        assertEquals("the map has nothing to do with it", 0, screen.paints)
+    }
+
+    @Test fun onlyTheNewestPicture() = runTest {
+        val stills = resting().stills(Viewport(pittsburgh, 6.0, 300f, 200f), newest = true)
+        assertTrue(stills.single().time > start - 180)
+        assertEquals(1, web.count("conus_bref_qcd"))
+    }
+
+    @Test fun aMissingPictureIsLeftOutOfTheLoop() = runTest {
+        val engine = resting()
+        web.down += Instant.ofEpochSecond(start / 600 * 600 - 1800).toString().removeSuffix("Z")
+        assertEquals(6, engine.stills(Viewport(pittsburgh, 6.0, 300f, 200f)).size)
+    }
+
+    @Test fun withoutAConnectionThereAreNoPictures() = runTest {
+        val engine = resting()
+        web.down += "offline"
+        assertTrue(runCatching { engine.stills(Viewport(pittsburgh, 6.0, 300f, 200f)) }.exceptionOrNull() is IOException)
     }
 }

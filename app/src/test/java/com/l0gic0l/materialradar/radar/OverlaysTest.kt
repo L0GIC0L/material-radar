@@ -2,10 +2,13 @@ package com.l0gic0l.materialradar.radar
 
 import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.core.Units
+import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.StateJson
+import com.l0gic0l.materialradar.data.Web
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -42,6 +45,14 @@ class OverlaysTest {
         assertEquals("Tornado Watch 731", m.first().title)
         assertEquals("Until 10:00 PM\nHail up to 1.5 in\nGusts up to 69 mph", m.first().text)
         assertTrue(m.first().dashed)
+    }
+
+    /** Each service wants the time in its own way, and answers any other with an error. */
+    @Test fun lookingBackAsksForWhatWasInForceThen() = runTest {
+        val asked = mutableListOf<String>()
+        val web = object : Web { override suspend fun bytes(url: String, maxAge: Int): ByteArray { asked += url; return """{"features":[]}""".encodeToByteArray() } }
+        Overlays.load(web, Overlay.WARNINGS, Viewport(LatLon(35.3, -97.5), 6.5, 411f, 700f), us, Instant.parse("2013-05-20T20:00:00Z"), null)
+        assertEquals(setOf("https://mesonet.agron.iastate.edu/json/spcwatch.py?ts=201305202000", "https://mesonet.agron.iastate.edu/geojson/sbw.geojson?ts=2013-05-20T20:00:00Z"), asked.toSet())
     }
 
     @Test fun storms() {

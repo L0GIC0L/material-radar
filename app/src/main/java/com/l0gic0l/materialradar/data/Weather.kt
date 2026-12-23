@@ -185,12 +185,12 @@ class Weather(
     }
 
     /** The settings and places as text, to keep or to take to another phone. */
-    fun backup(): String = StateJson.encodeToString(Backup.serializer(), Backup(state = _state.value.copy(here = null, camera = null)))
+    fun backup(): String = StateJson.encodeToString(Backup.serializer(), Backup(state = _state.value.copy(here = null, camera = null, widgets = emptyMap())))
 
-    /** Whether [text] was a backup. Following the phone's place is up to this phone. */
+    /** Whether [text] was a backup. Following the phone's place is up to this phone, and so are its widgets. */
     fun restore(text: String): Boolean {
         val backup = runCatching { StateJson.decodeFromString(Backup.serializer(), text) }.getOrNull()?.takeIf { it.app == Backup.APP } ?: return false
-        _state.update { old -> backup.state.copy(here = old.here, camera = old.camera).let { it.copy(selected = it.current?.id) } }
+        _state.update { old -> backup.state.copy(here = old.here, camera = old.camera, widgets = old.widgets).let { it.copy(selected = it.current?.id) } }
         return true
     }
 

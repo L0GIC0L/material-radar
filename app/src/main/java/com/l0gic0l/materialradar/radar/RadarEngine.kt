@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -45,6 +46,9 @@ sealed interface Mode {
     data class Site(val id: String, val velocity: Boolean) : Mode
     data class Past(val from: Instant) : Mode
 }
+
+/** A painted picture of the loop that belongs to whoever asked for it. */
+class Still(val time: Long, val picture: Bitmap, val window: MapWindow, val credit: String)
 
 /** What the radar says about a point: how much of what, in the unit of [scale]. */
 data class Reading(val kind: Kind?, val value: Double, val scale: Scale)
@@ -227,6 +231,21 @@ class RadarEngine(
             val i = frame.window.index(at)
             if (i < 0) 0 else lut(frame.scale)[frame.data[i].toInt() and 0xFF].let { if (it ushr 24 == 0) 0 else it }
         }
+    }
+
+    /** The loop as pictures of their own for somewhere without a map, such as a widget: what could be loaded, from the oldest to the newest. */
+    suspend fun stills(view: Viewport, newest: Boolean = false): List<Still> = coroutineScope {
+        val plan = plan(view)
+        val source = plan.measured
+        val window = MapWindow.around(view, source.levels, source.grid)
+        val colors = lut(source.scale)
+        val gate = Semaphore(PARALLEL)
+        plan.slots.filter { !it.ahead }.let { if (newest) it.takeLast(1) else it }.map { slot ->
+            async {
+                val frame = gate.withPermit { picture(Wanted(source, slot.moment), window) } ?: return@async null
+                Still(slot.time, withContext(compute) { Canvas().paint(frame, colors, prefs.smooth) }, window, source.credit)
+            }
+        }.awaitAll().filterNotNull()
     }
 
     /** Lets go of the pictures while the app is out of sight; they come back from the cache on disk. */

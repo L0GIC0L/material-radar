@@ -166,6 +166,9 @@ class ScheduleTest {
             assertEquals(15, Schedule.every(AppState(p.copy(refreshMinutes = 360), places)))
             assertEquals(15, Schedule.every(AppState(p.copy(refreshMinutes = 0), places)))
         }
+        // An old radar picture is of no use on the home screen either.
+        assertEquals(15, Schedule.every(AppState(UiPrefs(refreshMinutes = 0), places), radar = true))
+        assertEquals(0, Schedule.every(AppState(), radar = true))
     }
 
     @Test fun thePhoneIsTold() {

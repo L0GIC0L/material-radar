@@ -1,6 +1,11 @@
 package com.l0gic0l.materialradar.ui.settings
 
+import android.Manifest
 import android.app.Application
+import android.app.Notification
+import android.app.NotificationManager
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.result.ActivityResultRegistry
@@ -38,8 +43,12 @@ import com.l0gic0l.materialradar.data.LookPreset
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.ui.AppModel
 import com.l0gic0l.materialradar.ui.Stage
+import com.l0gic0l.materialradar.ui.home
 import com.l0gic0l.materialradar.ui.modelOf
+import com.l0gic0l.materialradar.ui.until
 import com.l0gic0l.materialradar.ui.theme.ThemeMode
+import com.l0gic0l.materialradar.widget.RadarWidgetReceiver
+import com.l0gic0l.materialradar.widget.WeatherWidgetReceiver
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import org.junit.Assert.assertEquals
@@ -98,6 +107,8 @@ class SettingsScreenTest {
 
     private fun pages(p: UiPrefs = UiPrefs()) = settingsPages(p, SettingsActions(), Fixtures.us, "1.0.0")
     private fun tap(text: String) { compose.onNodeWithText(text).performScrollTo().performClick(); compose.waitForIdle() }
+    /** A message lies over the lowest rows until it goes. */
+    private fun messageGone() { compose.mainClock.advanceTimeBy(12_000); compose.waitForIdle() }
     private fun shot(name: String) = compose.onRoot().captureRoboImage("src/test/screenshots/settings_$name.png")
 
     @Test fun everyPageOpensFromTheList() {
@@ -164,6 +175,7 @@ class SettingsScreenTest {
         tap("Rain soon")
         assertFalse("switched on though it cannot ring", prefs.rainSoon)
         compose.onNodeWithText("The app may not send notifications").assertIsDisplayed()
+        messageGone()
         allow = true
         tap("Rain soon")
         assertTrue(prefs.rainSoon)
@@ -171,6 +183,39 @@ class SettingsScreenTest {
         allow = false
         tap("Rain soon")
         assertFalse(prefs.rainSoon)
+    }
+
+    @Test fun aSampleShowsWhatANotificationLooksLike() {
+        val phone = ApplicationProvider.getApplicationContext<Application>().getSystemService(NotificationManager::class.java)
+        show(first = "updates")
+        allow = false
+        tap("Send a sample")
+        assertEquals(0, phone.activeNotifications.size)
+        messageGone()
+        allow = true
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        tap("Send a sample")
+        assertEquals("nothing is known yet", 0, phone.activeNotifications.size)
+        app.refresh()
+        compose.until { app.weather.reports.value[home.id]?.forecast != null }
+        tap("Send a sample")
+        // Recorded in the evening, when the briefing is about the next day.
+        assertEquals("Pittsburgh tomorrow: 60° / 39°", phone.activeNotifications.single().notification.extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    @Test fun widgetsArePutOnTheHomeScreen() {
+        val context = ApplicationProvider.getApplicationContext<Application>()
+        val home = AppWidgetManager.getInstance(context)
+        fun count(of: Class<*>) = home.getAppWidgetIds(ComponentName(context, of)).size
+        show(first = "updates")
+        tap("Radar widget")
+        compose.onNodeWithText("Hold an empty spot on your home screen and pick “Widgets”").assertIsDisplayed()
+        messageGone()
+        shadowOf(home).setRequestPinAppWidgetSupported(true)
+        tap("Radar widget")
+        assertEquals(0 to 1, count(WeatherWidgetReceiver::class.java) to count(RadarWidgetReceiver::class.java))
+        tap("Forecast widget")
+        assertEquals(1 to 1, count(WeatherWidgetReceiver::class.java) to count(RadarWidgetReceiver::class.java))
     }
 
     @Test fun theBriefingTimeIsPickedFromAClock() {

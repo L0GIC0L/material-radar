@@ -36,7 +36,9 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LineWeight
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NearMe
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.OpenInFull
@@ -59,6 +61,7 @@ import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Timelapse
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Umbrella
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -66,6 +69,7 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.rounded.WbTwilight
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -153,6 +157,12 @@ internal class SettingsActions(
     val notify: (() -> Unit) -> Unit = { it() },
     val follow: (() -> Unit) -> Unit = { it() },
     val browse: (String) -> Unit = {},
+    /** Sends a notification to see and hear. */
+    val sample: () -> Unit = {},
+    /** Opens what Android has to say about the app's notifications. */
+    val sounds: () -> Unit = {},
+    /** Puts a widget on the home screen: the radar, or else the forecast. */
+    val widget: (radar: Boolean) -> Unit = {},
 )
 
 private class Rows(private val act: SettingsActions) {
@@ -306,16 +316,21 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, versi
             ),
         ),
         SettingPage(
-            "updates", "Updates and alerts", "In the background, and what may ring", Icons.Rounded.NotificationsActive, -140f,
+            "updates", "Updates and alerts", "In the background, on the home screen, and what may ring", Icons.Rounded.NotificationsActive, -140f,
             groups = listOf(
                 group("In the background") {
-                    choice("Update every", Icons.Rounded.Sync, REFRESH.map { it.first }, p.refreshMinutes, { m -> REFRESH.first { it.first == m }.second }, "Android may put it off to save the battery") { copy(refreshMinutes = it) }
-                    switch("On Wi-Fi only", "Saves mobile data; warnings then wait for Wi-Fi too", Icons.Rounded.Wifi, p.wifiOnly, enabled = p.refreshMinutes > 0) { copy(wifiOnly = it) }
+                    choice("Update every", Icons.Rounded.Sync, REFRESH.map { it.first }, p.refreshMinutes, { m -> REFRESH.first { it.first == m }.second }, "The forecast. Android may put it off to save the battery.") { copy(refreshMinutes = it) }
+                    switch("On Wi-Fi only", "Saves mobile data; warnings then wait for Wi-Fi too", Icons.Rounded.Wifi, p.wifiOnly) { copy(wifiOnly = it) }
                     switch(
-                        "Follow me in the background", "Keeps “my location” right while the app is closed", Icons.Rounded.NearMe, p.followInBackground, enabled = p.refreshMinutes > 0,
+                        "Follow me in the background", "Keeps “my location” right while the app is closed", Icons.Rounded.NearMe, p.followInBackground,
                         change = { set -> if (p.followInBackground) act.change(set) else act.follow { act.change(set) } },
                     ) { copy(followInBackground = it) }
                     info("Last update", updated, Icons.Rounded.HourglassBottom)
+                    info("Every 15 minutes", "That is how often the app looks for warnings and rain once a notification is on, and for new pictures once a radar widget is on the home screen, whatever is set above.", Icons.Rounded.Timer)
+                },
+                group("On the home screen") {
+                    action("Forecast widget", "The weather now, and as many hours and days as fit", Icons.Rounded.Widgets) { act.widget(false) }
+                    action("Radar widget", "The last hour of radar around a place", Icons.Rounded.Radar) { act.widget(true) }
                 },
                 group("Notifications") {
                     choice(
@@ -323,8 +338,10 @@ internal fun settingsPages(p: UiPrefs, act: SettingsActions, units: Units, versi
                         change = { set -> if (p.set().alertLevel == AlertLevel.OFF) act.change(set) else act.notify { act.change(set) } },
                     ) { copy(alertLevel = it) }
                     switch("Rain soon", "When rain or snow is about to reach your first place", Icons.Rounded.Umbrella, p.rainSoon, change = { set -> if (p.rainSoon) act.change(set) else act.notify { act.change(set) } }) { copy(rainSoon = it) }
-                    switch("Morning briefing", "The day ahead in two sentences", Icons.Rounded.WbTwilight, p.briefing, change = { set -> if (p.briefing) act.change(set) else act.notify { act.change(set) } }) { copy(briefing = it) }
+                    switch("Daily briefing", "The day in two sentences; in the evening, the next one", Icons.Rounded.WbTwilight, p.briefing, change = { set -> if (p.briefing) act.change(set) else act.notify { act.change(set) } }) { copy(briefing = it) }
                     time(TimeOf.BRIEFING, Icons.Rounded.Schedule, p.briefingAt, units, p.briefing)
+                    action("Send a sample", "To see and hear what they are like", Icons.Rounded.Notifications) { act.notify(act.sample) }
+                    action("Sounds", "Each kind can have its own, in the settings of Android", Icons.Rounded.MusicNote, act.sounds)
                 },
                 group("At night") {
                     switch("Quiet hours", "Only extreme warnings may ring", Icons.Rounded.Bedtime, p.quiet) { copy(quiet = it) }

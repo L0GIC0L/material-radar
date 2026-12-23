@@ -5,7 +5,9 @@ import android.text.format.DateFormat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -15,6 +17,7 @@ import com.l0gic0l.materialradar.data.AppState
 import com.l0gic0l.materialradar.data.Locator
 import com.l0gic0l.materialradar.data.Store
 import com.l0gic0l.materialradar.data.Weather
+import com.l0gic0l.materialradar.widget.Widgets
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineDispatcher
@@ -23,7 +26,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
-/** What happens while nobody is looking: the weather is brought up to date, and what was asked for is told. */
+/** What happens while nobody is looking: the weather is brought up to date, what was asked for is told, and the widgets show it. */
 class Background(
     private val context: Context,
     private val weather: Weather,
@@ -42,6 +45,7 @@ class Background(
         // A little less than was set, for the phone is never on the dot.
         weather.refreshAll(every = (if (prefs.refreshMinutes > 0) prefs.refreshMinutes else 60) * 60 - 5 * 60)
         tell()
+        Widgets.refresh(context)
         return weather.status.value.values.none { it.problem != null }
     }
 
@@ -76,10 +80,10 @@ object Schedule {
     /** The shortest time Android allows. */
     private const val OFTEN = 15
 
-    /** Minutes between two updates, or 0 for none. Notifications have to look often to come in time. */
-    fun every(s: AppState): Int = when {
+    /** Minutes between two updates, or 0 for none. Notifications have to look often to come in time, and a [radar] on the home screen ages fast. */
+    fun every(s: AppState, radar: Boolean = false): Int = when {
         s.pages.isEmpty() -> 0
-        s.prefs.alertLevel != AlertLevel.OFF || s.prefs.rainSoon || s.prefs.briefing -> OFTEN
+        radar || s.prefs.alertLevel != AlertLevel.OFF || s.prefs.rainSoon || s.prefs.briefing -> OFTEN
         else -> s.prefs.refreshMinutes
     }
 
@@ -88,5 +92,11 @@ object Schedule {
         if (minutes == 0) { phone.cancelUniqueWork(NAME); return }
         val work = PeriodicWorkRequestBuilder<Updates>(minutes.toLong(), TimeUnit.MINUTES).setConstraints(Constraints.Builder().setRequiredNetworkType(if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED).build()).build()
         phone.enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, work)
+    }
+
+    /** An update in a moment, for a widget that is new or was made larger. */
+    fun now(context: Context) {
+        val work = OneTimeWorkRequestBuilder<Updates>().setInitialDelay(1, TimeUnit.SECONDS).setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+        WorkManager.getInstance(context).enqueueUniqueWork("$NAME-now", ExistingWorkPolicy.REPLACE, work)
     }
 }
