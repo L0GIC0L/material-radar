@@ -61,11 +61,13 @@ class WeatherScreenTest {
     private val opened = mutableListOf<Place>()
     private var sky: Boolean? = null
 
+    private val map = StandInMap()
+
     private fun show(prefs: UiPrefs = UiPrefs(theme = ThemeMode.DARK, dynamicColor = false), fold: Fold = Fold(), beside: Boolean = false, at: Instant = Fixtures.recorded, places: List<Place> = listOf(home, far), web: StormWeb = StormWeb { at.epochSecond }): AppModel {
         val app = modelOf(folder.newFolder(), prefs, web, places, at)
         compose.setContent {
             val light = prefs.theme == ThemeMode.LIGHT
-            Stage(app.weather.state.collectAsState().value.prefs, fold, if (light) StandInMap(androidx.compose.ui.graphics.Color(0xFFE9EDF2), androidx.compose.ui.graphics.Color(0xFFCBD3DC)) else StandInMap()) {
+            Stage(app.weather.state.collectAsState().value.prefs, fold, if (light) StandInMap(androidx.compose.ui.graphics.Color(0xFFE9EDF2), androidx.compose.ui.graphics.Color(0xFFCBD3DC)) else map) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { WeatherScreen(app, true, beside, Modifier.fillMaxSize(), { sky = it }, { opened += it }, {}, {}) }
             }
         }
@@ -154,6 +156,14 @@ class WeatherScreenTest {
         shot("radar")
         compose.onNode(hasContentDescription("Radar, opens the map")).performClick()
         assertEquals(listOf(home), opened)
+    }
+
+    /** A name of its own, for the card remembers the maps it had before. */
+    @Test fun theMapOfTheSmallRadarNamesThePlace() {
+        val app = show(UiPrefs(theme = ThemeMode.DARK, dynamicColor = false, hiddenCards = CardId.entries.toSet() - CardId.RADAR), places = listOf(home.copy(name = "Steel City")))
+        app.ready()
+        compose.waitForIdle()
+        assertTrue(map.stills.any { """"label":"Steel City"""" in it })
     }
 
     @Test fun withoutANetwork() {

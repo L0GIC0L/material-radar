@@ -178,6 +178,11 @@ class WidgetTest {
         assertTrue("Tap to add a place" in view(large) { RadarWidgetContent(facts(place = null), null) }.texts())
     }
 
+    @Test fun theMapOfTheRadarNamesItsPlace() {
+        val style = sceneOf(context, AppState(places = listOf(home)), WidgetSetup(), 300, 200)!!.style
+        assertTrue(style.contains(""""label":"Pittsburgh""""))
+    }
+
     /** Android turns down a widget whose pictures take too much memory, and shows nothing at all. */
     @Test fun thePicturesOfTheRadarStayWithinTheLimit() = runTest {
         val limit = 12_000_000L

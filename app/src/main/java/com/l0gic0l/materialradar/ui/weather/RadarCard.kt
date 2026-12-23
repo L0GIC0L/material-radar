@@ -47,15 +47,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
-import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.LookAhead
 import com.l0gic0l.materialradar.data.LoopLength
 import com.l0gic0l.materialradar.data.LoopStep
 import com.l0gic0l.materialradar.data.MapStyle
+import com.l0gic0l.materialradar.data.Place
 import com.l0gic0l.materialradar.data.SatelliteKind
 import com.l0gic0l.materialradar.map.BaseMap
 import com.l0gic0l.materialradar.map.Eye
 import com.l0gic0l.materialradar.map.LocalMapHost
+import com.l0gic0l.materialradar.map.Pin
 import com.l0gic0l.materialradar.radar.Layer
 import com.l0gic0l.materialradar.radar.MapWindow
 import com.l0gic0l.materialradar.radar.RadarEngine
@@ -99,7 +100,8 @@ private class CardScreen : Screen {
 
 /** The last hour of radar around a place, playing by itself on a still map. A tap opens the real one. */
 @Composable
-internal fun RadarCard(at: LatLon, zone: ZoneId, engine: (CoroutineScope) -> RadarEngine, active: Boolean, modifier: Modifier = Modifier, onOpen: () -> Unit) = key(at) {
+internal fun RadarCard(place: Place, zone: ZoneId, engine: (CoroutineScope) -> RadarEngine, active: Boolean, modifier: Modifier = Modifier, onOpen: () -> Unit) = key(place.at) {
+    val at = place.at
     val prefs = LocalPrefs.current.radar
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -109,7 +111,7 @@ internal fun RadarCard(at: LatLon, zone: ZoneId, engine: (CoroutineScope) -> Rad
     val moving = decorativeMotion()
     val press = remember { MutableInteractionSource() }
     val colors = mapColors(prefs.map)
-    val style = remember(prefs.map, colors) { BaseMap.json(prefs.map, colors) }
+    val style = remember(prefs.map, colors, place.name) { BaseMap.json(prefs.map, colors, listOf(Pin(at, "place", place.name))) }
     LaunchedEffect(prefs, tones, moving) {
         radar.configure(prefs.copy(length = LoopLength.HOUR, step = LoopStep.COARSE, ahead = LookAhead.OFF, satellite = SatelliteKind.OFF, overlays = emptySet(), autoPlay = moving), tones)
     }

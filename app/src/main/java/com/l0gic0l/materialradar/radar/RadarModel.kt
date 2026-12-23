@@ -19,6 +19,7 @@ import com.l0gic0l.materialradar.map.BaseMap
 import com.l0gic0l.materialradar.map.Drawing
 import com.l0gic0l.materialradar.map.MapColors
 import com.l0gic0l.materialradar.map.MapState
+import com.l0gic0l.materialradar.map.Pin
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -33,13 +34,6 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.addJsonArray
-import kotlinx.serialization.json.addJsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.put
-import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.putJsonObject
 
 /** A point on the map someone asked about. What is still being fetched is null. */
 data class Tapped(val at: LatLon, val marks: List<Mark>, val near: Site?, val name: Place? = null, val forecast: Forecast? = null, val alerts: List<Alert>? = null, val loading: Boolean = true)
@@ -186,19 +180,7 @@ class RadarModel(
 
     private fun pin() {
         val state = weather.state.value
-        map.pins = buildJsonObject {
-            put("type", "FeatureCollection")
-            putJsonArray("features") {
-                fun point(at: LatLon, kind: String, label: String) = addJsonObject {
-                    put("type", "Feature")
-                    putJsonObject("geometry") { put("type", "Point"); putJsonArray("coordinates") { add(at.lon); add(at.lat) } }
-                    putJsonObject("properties") { put("kind", kind); put("label", label) }
-                }
-                for (p in state.places) point(p.at, "place", p.name)
-                state.here?.let { point(it.at, "here", "") }
-                tapped?.let { point(it.at, "tap", "") }
-            }
-        }.toString()
+        map.pins = BaseMap.pins(state.places.map { Pin(it.at, "place", it.name) } + listOfNotNull(state.here?.let { Pin(it.at, "here") }, tapped?.let { Pin(it.at, "tap") }))
     }
 
     companion object {

@@ -1,6 +1,7 @@
 package com.l0gic0l.materialradar.map
 
 import android.graphics.Bitmap
+import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.core.Units
 import com.l0gic0l.materialradar.data.MapStyle
 import com.l0gic0l.materialradar.data.RadarColors
@@ -59,6 +60,17 @@ class BaseMapTest {
             for (above in listOf("border-state", "name-city", "marks-fill", "marks-signs", "pins-dot")) assertTrue(above, ids.indexOf(above) > radar)
             File(out, "${style.name.lowercase()}-${if (night) "dark" else "light"}.json").writeText(text)
         }
+    }
+
+    /** The name of a city must not lie under the dot that marks it. The name of the pin comes first, and stands beside. */
+    @Test fun aStillMapHasItsPinsFromTheStart() {
+        val colors = MapColors.of(MapStyle.THEME, false, light.first, light.second, light.third)
+        fun pins(vararg pins: Pin) = StateJson.parseToJsonElement(BaseMap.json(MapStyle.THEME, colors, pins.toList())).jsonObject.getValue("sources").jsonObject.getValue(BaseMap.PINS).jsonObject.getValue("data").jsonObject.getValue("features").jsonArray
+        assertEquals(0, pins().size)
+        val pin = pins(Pin(LatLon(47.56, -52.71), "place", "St. \"John's\"")).single().jsonObject
+        assertEquals("[-52.71,47.56]", pin.getValue("geometry").jsonObject.getValue("coordinates").toString())
+        assertEquals("St. \"John's\"", pin.getValue("properties").jsonObject.getValue("label").jsonPrimitive.content)
+        assertEquals("place", pin.getValue("properties").jsonObject.getValue("kind").jsonPrimitive.content)
     }
 
     @Test fun namesAreReadable() {

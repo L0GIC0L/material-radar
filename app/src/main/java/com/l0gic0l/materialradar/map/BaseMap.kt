@@ -1,8 +1,15 @@
 package com.l0gic0l.materialradar.map
 
+import com.l0gic0l.materialradar.core.LatLon
 import com.l0gic0l.materialradar.data.MapStyle
 import com.l0gic0l.materialradar.radar.Marks
 import com.l0gic0l.materialradar.radar.RadarPalette.blend
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 
 /** The colors of the map under the radar. */
 data class MapColors(
@@ -34,6 +41,9 @@ data class MapColors(
     }
 }
 
+/** A dot on the map: a saved "place" with its name beside it, where one is ("here"), or what was tapped ("tap"). */
+data class Pin(val at: LatLon, val kind: String, val label: String = "")
+
 /**
  * The style of the map as MapLibre reads it. The radar goes right below the layer [ROADS], so that roads, borders
  * and names stay readable; what else is drawn over the map comes from the sources [MARKS], [NIGHT] and [PINS].
@@ -53,7 +63,20 @@ object BaseMap {
         else -> ""
     }
 
-    fun json(style: MapStyle, c: MapColors): String {
+    /** What the source [PINS] holds. */
+    fun pins(pins: List<Pin>): String = buildJsonObject {
+        put("type", "FeatureCollection")
+        putJsonArray("features") {
+            for (p in pins) addJsonObject {
+                put("type", "Feature")
+                putJsonObject("geometry") { put("type", "Point"); putJsonArray("coordinates") { add(p.at.lon); add(p.at.lat) } }
+                putJsonObject("properties") { put("kind", p.kind); put("label", p.label) }
+            }
+        }
+    }.toString()
+
+    /** The style, with [pins] on it from the start: a still map can take none later. */
+    fun json(style: MapStyle, c: MapColors, pins: List<Pin> = emptyList()): String {
         fun hex(color: Int) = Marks.hex(color)
         val photo = style == MapStyle.SATELLITE
         val name = """["coalesce",["get","name_en"],["get","name:latin"],["get","name"]]"""
@@ -69,7 +92,7 @@ object BaseMap {
             if (photo) append(""""photo":{"type":"raster","tiles":["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg"],"tileSize":256,"maxzoom":13},""")
             if (style == MapStyle.TERRAIN) append(""""heights":{"type":"raster-dem","tiles":["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],"encoding":"terrarium","tileSize":256,"maxzoom":11},""")
             append(""""$ALERTS":{"type":"raster","tiles":["$HAZARDS"],"tileSize":512,"maxzoom":10},""")
-            append(listOf(NIGHT, MARKS, PINS).joinToString(",") { """"$it":{"type":"geojson","data":$NOTHING}""" })
+            append(listOf(NIGHT to NOTHING, MARKS to NOTHING, PINS to pins(pins)).joinToString(",") { (id, data) -> """"$id":{"type":"geojson","data":$data}""" })
             append("""},"layers":[{"id":"land","type":"background","paint":{"background-color":"${hex(if (photo) c.water else c.land)}"}},""")
             if (photo) {
                 append("""{"id":"photo","type":"raster","source":"photo","paint":{"raster-saturation":-0.25,"raster-brightness-max":0.82,"raster-fade-duration":150}},""")

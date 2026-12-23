@@ -237,7 +237,7 @@ private fun Card(
         CardId.RAIN -> RainCard(f, now, modifier)
         CardId.HOURLY -> HourlyCard(f, now, prefs.hours, prefs.metric, { m -> app.prefs { copy(metric = m) } }, modifier)
         CardId.DAILY -> DailyCard(f, now, prefs.days, modifier)
-        CardId.RADAR -> RadarCard(place.at, f.zoneId, app::smallRadar, active, modifier, onRadar)
+        CardId.RADAR -> RadarCard(place, f.zoneId, app::smallRadar, active, modifier, onRadar)
         CardId.DETAILS -> DetailTiles(f, now, 2, modifier)
         CardId.AIR -> report.air?.let { air -> Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) { AirCard(air, place.country); if (air.pollen.isNotEmpty()) PollenCard(air) } }
         CardId.SUN -> SunCard(place.at, f.zoneId, now, modifier)

@@ -15,6 +15,7 @@ import com.l0gic0l.materialradar.data.AppState
 import com.l0gic0l.materialradar.data.WidgetSetup
 import com.l0gic0l.materialradar.map.BaseMap
 import com.l0gic0l.materialradar.map.MapColors
+import com.l0gic0l.materialradar.map.Pin
 import com.l0gic0l.materialradar.radar.Tones
 import com.l0gic0l.materialradar.ui.theme.isDark
 import com.l0gic0l.materialradar.ui.theme.schemeOf
@@ -61,7 +62,7 @@ internal fun sceneOf(context: Context, state: AppState, setup: WidgetSetup, widt
     val dark = prefs.isDark(context.night)
     val s = schemeOf(context, prefs, context.night)
     val map = prefs.radar.map
-    val style = BaseMap.json(map, MapColors.of(map, dark, s.surface.toArgb(), s.onSurface.toArgb(), s.primary.toArgb()))
+    val style = BaseMap.json(map, MapColors.of(map, dark, s.surface.toArgb(), s.onSurface.toArgb(), s.primary.toArgb()), listOf(Pin(place.at, "place", place.name)))
     return Scene(place.at, setup.reach.zoom, width, height, setup.loop, dark, style, prefs.radar, Tones(s.primary.toArgb(), s.tertiary.toArgb(), s.error.toArgb(), dark))
 }
 

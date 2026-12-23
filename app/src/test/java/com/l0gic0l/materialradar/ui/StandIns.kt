@@ -106,7 +106,10 @@ class StandInMap(private val land: Color = Color(0xFF1B2024), private val line: 
         }
     }
 
-    override suspend fun still(style: String, view: Viewport, density: Float): Bitmap? = Bitmap.createBitmap((view.width * density).toInt(), (view.height * density).toInt(), Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF1B2024.toInt()) }
+    /** The styles in which still maps were asked for. */
+    val stills = mutableListOf<String>()
+
+    override suspend fun still(style: String, view: Viewport, density: Float): Bitmap? = Bitmap.createBitmap((view.width * density).toInt(), (view.height * density).toInt(), Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF1B2024.toInt()); stills += style }
 }
 
 /** The recorded weather, and a line of storms that moves east over Pittsburgh, with snow in the north. */
