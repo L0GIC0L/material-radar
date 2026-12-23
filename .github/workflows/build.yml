@@ -30,8 +30,9 @@ jobs:
           key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: robolectric-
 
+      # To the end, even if a test fails: the rest has its own to say.
       - name: Unit tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug -Proborazzi.test.record=true
+        run: ./gradlew testDebugUnitTest lintDebug -Proborazzi.test.record=true --continue
 
       - name: Build the APKs
         run: |

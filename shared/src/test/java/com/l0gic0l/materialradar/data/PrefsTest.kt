@@ -17,6 +17,13 @@ class PrefsTest {
     }
 
     /** A backup from a newer version may hold choices this one has never heard of. */
+    /** After an update everything is as it was. Version 1.1.0 itself has written these files, with every choice it had. */
+    @Test fun understandsWhatOlderVersionsStored() {
+        val states = javaClass.getResource("/states-1.1.0.txt")!!.readText().trim().lines()
+        assertEquals(11, states.size)
+        for (state in states) assertEquals(StateJson.parseToJsonElement(state), StateJson.encodeToJsonElement(AppState.serializer(), StateJson.decodeFromString(AppState.serializer(), state)))
+    }
+
     @Test fun unknownChoicesFallBack() {
         val p = StateJson.decodeFromString(UiPrefs.serializer(), """{"theme":"NEON","pureBlack":true,"something":1,"radar":{"product":"ANTIMATTER","opacity":50}}""")
         assertEquals(ThemeMode.SYSTEM, p.theme)
