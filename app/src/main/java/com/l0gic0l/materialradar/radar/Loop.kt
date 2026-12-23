@@ -1,0 +1,33 @@
+package com.l0gic0l.materialradar.radar
+
+import com.l0gic0l.materialradar.data.RadarPrefs
+import kotlin.math.abs
+
+/** A stop on the timeline: a picture that was measured, or one that lies [ahead]. */
+data class Slot(val moment: Moment, val ahead: Boolean) {
+    val time get() = moment.time
+}
+
+/** Which pictures make up the loop. */
+object Loop {
+    fun build(measured: List<Moment>, forecast: List<Moment>, prefs: RadarPrefs): List<Slot> {
+        val newest = measured.lastOrNull() ?: return emptyList()
+        val step = prefs.step.minutes * 60L
+        // Counted back from the newest picture, which is always part of it.
+        val past = (0..prefs.length.minutes * 60L / step).mapNotNull { i ->
+            val wanted = newest.time - i * step
+            measured.minBy { abs(it.time - wanted) }.takeIf { abs(it.time - wanted) <= step * 3 / 4 }
+        }.distinct().reversed()
+        return past.map { Slot(it, false) } + ahead(newest.time, forecast, prefs.ahead.hours)
+    }
+
+    /** The forecast in quarters of an hour, or in halves when it goes far. */
+    private fun ahead(from: Long, forecast: List<Moment>, hours: Int): List<Slot> {
+        val step = if (hours > 6) 1800L else 900L
+        val after = forecast.filter { it.time > from + 300 && it.time <= from + hours * 3600L }
+        return after.filter { (it.time - after.first().time) % step == 0L }.map { Slot(it, true) }
+    }
+
+    /** The one nearest to [time], unless it is more than [most] seconds away. */
+    fun nearest(moments: List<Moment>, time: Long, most: Long): Moment? = moments.minByOrNull { abs(it.time - time) }?.takeIf { abs(it.time - time) <= most }
+}

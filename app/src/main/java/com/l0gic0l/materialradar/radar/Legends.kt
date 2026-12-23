@@ -3,8 +3,7 @@ package com.l0gic0l.materialradar.radar
 /**
  * The colors in which each weather service draws its pictures, in the order of what they stand for,
  * so that a picture can be turned back into numbers. Six hex digits a color, eight where it is partly clear.
- * Taken from the services' own legends. On NOAA's the numbers are printed a little to the right of
- * where they belong; the sharp steps of the scale at 50, 60 and 70 dBZ show where that is.
+ * NOAA's are fitted to its raw data, since the legends it prints leave parts of the scale out.
  */
 internal object Legends {
     /** Iowa Environmental Mesonet reflectivity: -32 dBZ and up in steps of half a dBZ. */
@@ -21,21 +20,21 @@ internal object Legends {
             "7200dd6900db05ecf005ebf005eaf005dde005dce005dbe005cdd005ccd004bdc004bcc004bbc004aeb004adb0049ea0049da0049ca0038e90038d90038c90037e80037d8003" +
             "6f70036e70036d70025f60025e60024f50024e50024d50023f40023e40023d40013030012f30012020011f20011e203a67b53a66b53a65b53a64b53a63b53a62b5"
 
-    /** NOAA reflectivity: every 0.4 dBZ from -25 dBZ. */
+    /** NOAA reflectivity: every half dBZ from -30 to 75. */
     const val NOAA_DBZ =
-        "8d817f8d827b8e83778f857490867090876d918969928a65928b62938c5e948e5b958f579590539793559995599c985d9e9a61a09d65a2a069a5a26da7a570a9a874abaa78ae" +
-            "ad7cb0b080b2b284b5b587b7b88bbaba8fbcbd93bfc097c2c39bc4c59fc7c8a3c9cba7cccdabced0afd1d3b3cfd2b4cdcfb4cacdb4c7cbb4c5c8b4c2c6b4bfc3b4bcc1b4babf" +
-            "b4b7bcb4b4bab4b2b7b4afb5b4adb3b4aab1b4a8afb4a6acb4a4aab4a2a8b49fa6b49da4b49ba2b4999fb4969db4949bb59198b48d95b38992b2858fb1818db07d89af7987ae" +
-            "7584ac7181ab6d7eaa697ba96578a86275a75f73a75d71a65a6fa5586da5556ba4536aa35068a24d66a24b64a14862a046609f435e9f4462a14669a5486fa94b75ad4d7cb14f" +
-            "82b55188b8538fbc5595c0589bc45aa1c85ca8cc5dadce5cb1ca5bb4c65ab7c359babf59bebc58c1b857c4b456c8b155cbad54ceaa53d1a652d5a24dd69948d68e43d6823dd6" +
-            "7738d66c32d6602dd65527d64922d63e1cd63317d62712d61c0ed4130dce130dc8130dc1120dbb120cb5110caf110ca8110ca2100b9c100b960f0b8f0f0b890f0a850e0a820e" +
-            "0a7e0d0a7b0d0a780c0a740c09710b096e0b096a0a09670a0963090960090d6008216b083575074980065c8a0570950584a00497aa03abb503bfbf02d2ca01e6d400fadf00fd" +
-            "df02fcdb06fad70af8d30df7d011f5cc15f3c818f1c41cf0c120eebd23edb927ebb52beab32decb229edb225efb222f1b21ef2b21af4b217f6b113f7b10ff9b10bfbb108fcb1" +
-            "04feb101f90001f20202ea0303e30405db0606d40707cc0809c50a0abd0b0bb60c0daf0d0ea70f10a20f10a30e0fa40d0da50b0ca70a0ba80909a90808aa0607ab0505ad0404" +
-            "ae0203af0101b00000fdf6fefbebfef8e0fef6d5fef4cafdf2bffdefb4fdeda8fdeb9dfce992fce787fce47cfce374fce574fce874fcea74fcec74fdee74fdf174fdf374fdf5" +
-            "74fef774fefa74fefc74fefe75ffa700f9a000f69900f29300ef8c00ec8500e87f00e57800e27100de6b00db6400d75e00d4"
+        "81818b82808a848089858088867f87877e86887e858a7e848b7d838c7e7f8d807c8e82788f837490847191866d928869938966948a62958c5e968e5b978f57" +
+            "9a925c9d9660a09965a39d6aa6a06ea9a473aca778afab7cb2ae81b4b286b7b58abab88fbdbc93c0bf98c3c39dc6c6a1c9caa6cccdabcfd1afd2d4b4cfd1b4" +
+            "ccceb4c9cbb4c6c9b4c2c6b4bfc3b4bcc0b4b9bdb4b6bab4b3b8b4b0b5b5adb2b5aaafb5a7acb5a4a9b5a0a6b59da4b59aa1b5979eb5949bb58f97b48a94b2" +
+            "8590b1808cb07c88ae7785ad7281ac6d7dab687aa96376a86074a75d71a6596fa5566ca4536aa45068a34d65a24963a14660a0435e9f4666a4486ea94b76ad" +
+            "4e7eb25086b7538dbc5695c1599dc55ba5ca5eadcf5db1ca5cb5c65ab9c259bdbd58c2b857c6b456cab054ceab53d2a652d6a24bd69444d6863ed67737d669" +
+            "30d65b29d64d22d63f1cd63015d6220ed6140ece140dc6130dbf120db7120caf120ca7110c9f100c98100b90100b880f0b840e0b800e0a7b0d0a770d0a730c" +
+            "0a6f0b0a6b0b09660a09620a095e09226b083a78075386066b930584a0049dad04b5ba03cec802e6d501ffe200ffdd00ffd800ffd300ffce00ffca00ffc500" +
+            "ffc000ffbb00ffb600ffb100ff9f00ff8e00ff7c00ff6a00ff5800ff4700ff3500ff2300ff1200ff0000f70000ef0000e80000e00000d80000d00000c80000" +
+            "c10000b90000b10000b91a1ac13333c84c4cd06666d88080e09999e8b2b2efccccf7e6e6fffffffff1ffffe3ffffd6ffffc8ffffbaffffacffff9effff91ff" +
+            "ff83ffff75fff669feed5efee552fddc46fdd33afcca2ffbc123fbb917fab00cfaa700f99f00f59800f19000ee8900ea8100e67900e27200de6a00db6300d7" +
+            "5b00d3"
 
-    /** NOAA storm-relative velocity: from about -99 knots (towards the radar) to 105, see [Scales.velocityAt]. */
+    /** NOAA wind along the beam: from about -110 knots (towards the radar) to 100, see [Scales.velocityAt]. */
     const val NOAA_VELOCITY =
         "7a04967704967404967105976e05976b05986805986505986205995f05995a05995405994e04994804994204993c04993603993003992a03992403991e02991c089b1c119e1d" +
             "1aa11d22a41d2ba61d34a91d3dac1e46af1e4fb21e57b51e60b81f6bbb2177bf2382c3248ec72699cb28a5cf29b1d32bbcd72dc8db2ed3df30dfe336e1e43ce1e443e2e549e3" +
@@ -48,6 +47,17 @@ internal object Legends {
             "c1ffb6bdffbcb9ffc3b5ffc9b0ffcfacffd6a8ffdca4ffe2a0ffe19cffdd98ffd995ffd591ffd18dffcd89ffc985ffc581ffc17dffbd7affb876ffb472ffb06ffeab6bfea767" +
             "fea264fe9e60fd995dfd9559fd9055fc8c52fb864ef9844df6814bf27f49ef7c48ec7946e87644e57343e27041de6e3fdb6b3ed8683cd4653ad16238cd5e36c95b35c65833c2" +
             "5531bf522fbb4f2db74c2bb4492a"
+
+    /** NOAA storm tops: every 500 feet up to 80,000. */
+    const val NOAA_TOPS =
+        "4bb5b64ab6b74ab6b74ab6b849b7b848b8b948b8ba48b8ba47b9bb46babb46babc40c0c23ac6c933cdcf2dd3d627d9dc21dfe21be5e914ecef0ef2f6020080" +
+            "02008602008d0200930200990200a00200a60200ac0200b30200b90200c00200c60200cc0200d30200d90200df0200e60200ec0200f20200f9018301018901" +
+            "018f01019501019b0101a10101a70101ad0101b30101b90102bf0202c50202cb0202d10202d70202dd0202e30202e90202ef0202f502807d018683018d8a01" +
+            "939001999601a09c01a6a301aca901b3af01b9b601c0bc02c6c202ccc902d3cf02d9d502dfdc02e6e202ece802f2ee02f9f5028400008a0000900000960000" +
+            "9d0000a30000a90000af0000b50000bb0000c20000c80000ce0000d40000da0000e00000e60000ed0000f30000f90000c0c0c0c3c3c3c6c6c6c9c9c9cdcdcd" +
+            "d0d0d0d3d3d3d6d6d6d9d9d9dcdcdce0e0e0e3e3e3e6e6e6e9e9e9ecececefefeff2f2f2f6f6f6f9f9f9fcfcfca200bca400bea700bfa900c1ab00c3ae00c4" +
+            "b000c6b200c8b500c9b700cbb900cdbc00cebe00d0c000d2c300d3c500d5c700d7ca00d8cc00dace00dcd000ded300dfd500e1d700e3da00e4dc00e6de00e8" +
+            "e100e9e300ebe500ede800eeea00f0ec00f2ef00f3f100f5f300f7f600f8f800fafa00fcfd00fdff00ff"
 
     /** HRRR forecast rain: 0 dBZ and up in steps of 2.5 dBZ. */
     const val HRRR_RAIN =
@@ -80,4 +90,7 @@ internal object Legends {
             "5f9fffff5b9bffff5898ffff5595ffff5292ffff4f8fffff4b8bffff4888ffff4585ffff4282ffff3f7fffff3b7bffff3878ffff3575ffff3272ffff2f6fffff2b6bffff2868" +
             "ffff2565ffff2262ffff1f5fffff1b5bffff1858ffff1555ffff1252ffff0f4fffff0c4bffff0948ffff0645ffff0242ffff003fffff003bffff0038ffff0035ffff0032ffff" +
             "002fffff002bffff0028ffff0025ffff0022ffff001fffff001bffff0018ffff0015ffff0012ffff000fffff000cffff0009ffff0006ffff0002ffff0000ffff"
+
+    /** Lightning density on nowCOAST, from 0.1 to more than 300 strikes in 1000 km² a minute. */
+    const val LIGHTNING = "ffffccffec78ffff00ffd600ffa400ff7800ff4500ff0000bc0025cc0066ff00ff8000804000c00000ff00c7ff00a26400ff00"
 }
