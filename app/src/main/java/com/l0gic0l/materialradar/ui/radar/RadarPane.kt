@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
@@ -113,8 +114,9 @@ internal enum class Panel { LAYERS, STATIONS, PAST, TAPPED }
  * The radar: the map, and on it the time, the tools and the panels. While it is not [visible] it stays as it is
  * and does no work. Half folded like a laptop, the map stands above the hinge and everything to touch lies below;
  * half folded like a book, the map keeps to the right of the hinge, and with [desk] the tools lie to the left of it.
- * [framed] makes the map a card that keeps clear of the status bar. While the pane changes its width, [steady] is the
- * width of the map, which then need not be drawn anew for every step.
+ * [framed] makes the map a card that keeps clear of the status bar. Where the pane grows and shrinks, the map behind it
+ * is always [steady] wide, and the pane shows its middle: a map that changes its size is a stretched picture of itself
+ * until it is drawn anew, and has to load the radar for its new size.
  */
 @Composable
 fun RadarPane(
@@ -155,10 +157,13 @@ fun RadarPane(
         }
     }
     val whole: @Composable (Modifier) -> Unit = { m ->
-        BoxWithConstraints(m) {
-            map(Modifier.steady(steady).fillMaxSize(), visible)
-            Wind(app, overlays, visible)
+        BoxWithConstraints(m.testTag("pane")) {
+            Box(Modifier.steady(steady).fillMaxSize()) {
+                map(Modifier.fillMaxSize(), visible)
+                Wind(app, overlays, visible)
+            }
             Over(controls, maxWidth, maxHeight)
+            KeepInView(model, panel, maxWidth.value, maxHeight.value)
         }
     }
     val card = if (framed) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom)).padding(top = 8.dp, end = 12.dp, bottom = 12.dp).clip(corner(28.dp)) else Modifier
@@ -171,7 +176,6 @@ fun RadarPane(
         }, second = { m -> (if (desk) alone else whole)(m.then(card)) })
         else -> whole(modifier.then(card))
     }
-    KeepInView(model, panel)
 }
 
 /** Something that is [width] wide whatever room there is, and stays in the middle of it. */
@@ -193,7 +197,7 @@ private fun Wind(app: AppModel, overlays: OverlayState, visible: Boolean) {
     val field = overlays.wind ?: return
     if (!visible || Overlay.WIND !in LocalPrefs.current.radar.overlays) return
     val colors = mapColors(LocalPrefs.current.radar.map)
-    WindLayer(field, app.radar.map, if (colors.dark) Color.White else Color(0xFF1B2B3A), decorativeMotion(), Modifier.fillMaxSize())
+    WindLayer(field, app.radar.map, if (colors.dark) Color.White else Color(0xFF1B2B3A), decorativeMotion(), Modifier.testTag("wind").fillMaxSize())
 }
 
 /** The usual arrangement: the timeline along the bottom, and panels from below, or beside the map when it is wide. */
@@ -377,16 +381,12 @@ private fun from(place: Place, at: LatLon, units: com.l0gic0l.materialradar.core
     return if (d < 2000) null else "${units.distance(d)} ${compass(place.at.bearingTo(at))} of ${place.name}"
 }
 
-/** Moves the map when the panel would cover the point that was touched. */
+/** Moves the map when the panel would cover the point that was touched. [w] by [h] of the map can be seen, around its middle. */
 @Composable
-private fun KeepInView(model: RadarModel, panel: Panel?) {
+private fun KeepInView(model: RadarModel, panel: Panel?, w: Float, h: Float) {
     val at = model.tapped?.at
-    val room = LocalRoom.current
     LaunchedEffect(at) {
-        val size = model.map.size
-        if (at == null || panel != Panel.TAPPED || size == null || room == Room.TABLETOP) return@LaunchedEffect
-        val w = size.width.value
-        val h = size.height.value
+        if (at == null || panel != Panel.TAPPED) return@LaunchedEffect
         val p = FloatArray(2)
         val eye = model.map.eye
         eye.toScreen(at, w, h, p)

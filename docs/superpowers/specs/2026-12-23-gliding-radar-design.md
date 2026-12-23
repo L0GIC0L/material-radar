@@ -76,4 +76,5 @@ forecast, which come along with the same motion. At the end of the loop the last
 
 For a map of 0.8 to 1.6 million pixels, on one core of a server: 11 to 20 ms once per pair of pictures for the motion, 4
 to 16 ms once per picture to read its values, 7 to 14 ms for each picture in between. A phone shares the last among its
-cores. Nothing is loaded more than before.
+cores. Nothing is loaded more than before, except beside the forecast on an unfolded phone, where the map is as large as
+on its own page.

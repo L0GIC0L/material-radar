@@ -339,7 +339,7 @@ private fun Halves(
                 val placed = it.measure(Constraints.fixed(constraints.maxWidth - left, constraints.maxHeight))
                 layout(constraints.maxWidth, constraints.maxHeight) { if (radarOn) placed.placeWithLayer(left, 0) { if (!pair) enters(motion, if (grows) motion.kind else ScreenTransition.FADE, wide) } }
             }.then(if (moves) Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Start)) else Modifier),
-            radarOn, if (moves && change.isRunning) maxWidth else null,
+            radarOn, if (moves) maxWidth else null,
         )
     }
 }

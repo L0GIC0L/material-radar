@@ -89,7 +89,10 @@ warnings of all two hours are fetched at once, a quarter of an hour at a time; t
 | book posture | forecast and radar on either side of the hinge |
 | tabletop posture | map above the hinge, timeline and controls below it |
 
-One map stays alive while the layout changes around it.
+One map stays alive while the layout changes around it. Beside the forecast it is as wide as on its own page, and the
+pane shows its middle. With a new size a map is its last picture, stretched, until it has drawn itself anew, and it has
+to load the loop for another section: a jerk at every change between the two pages. Turning the phone still has that, under
+the turn that Android shows.
 
 ## Screens
 

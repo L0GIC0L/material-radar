@@ -123,6 +123,7 @@ class StormWeb(private val rain: String? = null, private val now: () -> Long) : 
             "sbw" in url -> "overlays/warnings.json"
             "spcwatch" in url -> "overlays/watches.json"
             "nexrad_attr" in url -> "overlays/cells.json"
+            "ncep_global" in url -> "overlays/wind.json"
             "air-quality" in url -> "weather/air.json"
             "geocoding" in url -> "weather/places.json"
             "&models=ecmwf_ifs025,gfs" in url -> return MODELS.encodeToByteArray()

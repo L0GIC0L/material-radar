@@ -10,14 +10,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -25,11 +29,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.l0gic0l.materialradar.Fixtures
+import com.l0gic0l.materialradar.data.Overlay
 import com.l0gic0l.materialradar.data.RadarPrefs
 import com.l0gic0l.materialradar.data.UiPrefs
 import com.l0gic0l.materialradar.map.MapHost
@@ -38,6 +45,7 @@ import com.l0gic0l.materialradar.ui.adaptive.Fold
 import com.l0gic0l.materialradar.data.ThemeMode
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -56,11 +64,14 @@ abstract class InShell {
 
     /** How often a map was set up: making a real one anew takes seconds and loses what it has loaded. */
     protected var maps = 0
+
+    /** Every size it was given. A real one shows its last frame stretched to a new size until it has drawn another. */
+    protected val sizes = mutableListOf<IntSize>()
     private inner class CountedMap(private val inner: MapHost = StandInMap()) : MapHost by inner {
         @Composable
         override fun Map(state: MapState, visible: Boolean, modifier: Modifier) {
             DisposableEffect(state) { maps++; onDispose {} }
-            inner.Map(state, visible, modifier)
+            inner.Map(state, visible, modifier.onSizeChanged { sizes += it })
         }
     }
 
@@ -238,6 +249,89 @@ class UnfoldedTest : InShell() {
         go("Places")
         shot("pair_places")
         assertEquals(1, maps)
+    }
+
+    /** The pane is a window on the map, which is as large behind it as it will be on its own page. */
+    @Config(qualifiers = "w852dp-h883dp-xhdpi")
+    @Test fun theMapKeepsItsSizeWhenItsPaneGrows() {
+        start()
+        radarReady()
+        val loaded = app.radar.engine.state.value.loaded
+        go("Radar")
+        assertEquals("what is there fits the large map too", loaded, app.radar.engine.state.value.loaded)
+        radarReady()
+        go("Weather")
+        radarReady()
+        assertEquals("$sizes", 1, sizes.distinct().size)
+        // What is in the middle of the map is in the middle of the pane.
+        val center = app.radar.map.eye.center
+        middleOfPane().let { compose.onRoot().performTouchInput { click(it) } }
+        compose.until { app.radar.tapped != null }
+        val off = app.radar.tapped!!.at.distanceTo(center)
+        assertTrue("$off m beside the middle", off < 500)
+    }
+
+    /** What the pane does not show of the map lies behind the weather, and has to be out of reach there. */
+    @Config(qualifiers = "w852dp-h883dp-xhdpi")
+    @Test fun aFingerOnTheWeatherDoesNotReachTheMap() {
+        start()
+        radarReady()
+        val pane = compose.onNodeWithTag("pane").fetchSemanticsNode().boundsInRoot
+        assertTrue("the map reaches under it", (sizes.last().width - pane.width) / 2 > 100)
+        for (down in listOf(0.15f, 0.5f, 0.85f)) {
+            compose.onRoot().performTouchInput { click(Offset(pane.left - 60, pane.height * down)) }
+            compose.waitForIdle()
+            assertNull(app.radar.tapped)
+        }
+    }
+
+    /** The specks blow where the map shows the place, also where it is wider than its pane. */
+    @Config(qualifiers = "w852dp-h883dp-xhdpi")
+    @Test fun theWindLiesOnTheMap() {
+        start(still.copy(radar = RadarPrefs(autoPlay = false, overlays = setOf(Overlay.WIND))))
+        radarReady()
+        for (page in listOf("Weather", "Radar")) {
+            go(page)
+            compose.until { compose.onAllNodesWithTag("wind").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(page, sizes.last(), compose.onNodeWithTag("wind").fetchSemanticsNode().size)
+        }
+    }
+
+    /** Beside the weather the panel comes from below, on the radar's own page from the side. */
+    @Config(qualifiers = "w852dp-h883dp-xhdpi")
+    @Test fun aPointTouchedInThePaneStaysInSight() {
+        start()
+        radarReady()
+        val middle = middleOfPane()
+        compose.onRoot().performTouchInput { click(middle) }
+        compose.until { app.radar.tapped?.loading == false }
+        compose.waitForIdle()
+        val panel = compose.onNodeWithContentDescription("Close").fetchSemanticsNode().boundsInRoot
+        val off = FloatArray(2)
+        app.radar.map.eye.toScreen(app.radar.tapped!!.at, 0f, 0f, off)
+        val y = middle.y + off[1] * compose.density.density
+        assertTrue("the point is at $y, the panel begins at ${panel.top}", y < panel.top)
+        assertEquals("nothing is beside the panel", 0f, off[0], 2f)
+    }
+
+    /** Held like a book, the panel opens on the other side of the hinge and covers nothing. */
+    @Config(qualifiers = "w841dp-h701dp-xhdpi")
+    @Test fun likeABookTheMapStaysWhereItWasTouched() {
+        fold = Fold(book = true, hinge = Rect(836f, 0f, 846f, 1402f))
+        start()
+        go("Radar")
+        radarReady()
+        val eye = app.radar.map.eye
+        compose.onRoot().performTouchInput { click(Offset(1200f, 1000f)) }
+        compose.until { app.radar.tapped?.loading == false }
+        compose.waitForIdle()
+        assertTrue(compose.onNodeWithText("Save place").fetchSemanticsNode().boundsInRoot.right <= 836)
+        assertEquals(eye, app.radar.map.eye)
+    }
+
+    private fun middleOfPane(): Offset {
+        val pane = compose.onNodeWithTag("pane").fetchSemanticsNode().boundsInRoot
+        return pane.center
     }
 
     @Config(qualifiers = "w841dp-h701dp-xhdpi")

@@ -88,6 +88,8 @@ if [ "$PHONE" = pixel_fold ]; then
       adb shell settings put system accelerometer_rotation 0
       adb shell settings put system user_rotation 1; sleep 3
       open_at radar; sleep 4; picture "22-radar-$name-turned"
+      # Without a graphics chip the first picture in the new size can take longer than that.
+      sleep 5; picture "22-radar-$name-turned-later"
       open_at weather; sleep 3; picture "23-weather-$name-turned"
       adb shell settings put system user_rotation 0; sleep 2
     fi
