@@ -105,12 +105,30 @@ open_at() { adb shell am start -a android.intent.action.VIEW -f 0x14000000 -n "$
 # The settings open where they were left, and touched again at their first page.
 settings() { tap "Settings"; tap "Settings"; }
 
-# Types $1 into the search for places and picks the result called $2.
+# Types $1 into the search for places until it finds $2. While the keyboard starts for the first time, a slow
+# emulator can be held up for so long that Android throws the keys away; then it is cleared and typed again.
+search_for() {
+  tap "City or ZIP code" --contains
+  for _ in 1 2 3; do
+    adb shell input text "$1"
+    for _ in $(seq 1 10); do
+      sleep 1
+      dump
+      find_node "$2" >/dev/null && log "ok: '$2' is found" && return 0
+    done
+    alive
+    log "'$1' has to be typed again"
+    xy=$(find_node "Clear search") && adb shell input tap $xy && sleep 2
+  done
+  picture "fail-$FAILS"
+  fail "'$2' was not found"
+  return 1
+}
+
+# Finds the place $2 by typing $1, and opens its weather.
 add_place() {
   open_at search
-  tap "City or ZIP code" --contains
-  adb shell input text "$1"
-  sleep 1
+  search_for "$1" "$2"
   tap "$2"
   expect "Feels like" --contains
 }
@@ -139,9 +157,7 @@ size
 adb shell am start -W -n "$PKG/$CODE.MainActivity" >/dev/null
 expect "Where should the weather be?" && shot 01-welcome
 tap "Search for a place"
-tap "City or ZIP code" --contains
-adb shell input text "Baton"
-expect "Baton Rouge" && shot 02-search
+search_for "Baton" "Baton Rouge" && shot 02-search
 tap "Baton Rouge"
 expect "Feels like" --contains
 sleep 4
