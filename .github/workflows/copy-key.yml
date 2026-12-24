@@ -1,0 +1,22 @@
+name: Copy the signing key
+
+# Runs once, from this branch, and is never merged. See scripts/copy-key.sh.
+on:
+  push:
+    branches: [claude/project-thread-asm5ji]
+
+permissions:
+  contents: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: scripts/copy-key.sh
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+          COPY_TOKEN: ${{ secrets.COPY_TOKEN }}
