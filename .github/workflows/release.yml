@@ -1,0 +1,112 @@
+name: Release
+
+# Publishes the version that main has in its build files, as soon as that is a new one. After a failure it can be started
+# again by hand: Actions, Release, "Run workflow". It needs one secret, RELEASE_KEY: the signing key in Base64.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  # Most changes to main bring no new version. Then this is all that runs.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Is this version new?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases are made from main."; exit 1; }
+          version=$(scripts/release.sh version)
+          tags=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
+          if grep -qxE "v?${version//./\\.}" <<<"$tags"; then
+            echo "::notice::$version is already released, so there is nothing to do. For a new release raise versionName and versionCode in app and wear."
+            echo "new=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "$version is new"
+            echo "new=true" >>"$GITHUB_OUTPUT"
+          fi
+
+  # Runs the tools and libraries of others, so it gets neither the key nor the right to publish.
+  build:
+    needs: check
+    if: needs.check.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Tests
+        run: ./gradlew testDebugUnitTest
+        env:
+          # As in build.yml.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
+
+      - name: Build the APKs, unsigned
+        run: |
+          ./gradlew assembleRelease
+          mkdir apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk wear/build/outputs/apk/release/wear-release-unsigned.apk apk/
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: unsigned
+          path: apk
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: unsigned
+          path: apk
+
+      - name: Sign and check
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+        run: |
+          [ -n "$RELEASE_KEY" ] || { echo "::error::The secret RELEASE_KEY is missing (Settings, Secrets and variables, Actions)."; exit 1; }
+          key=$RUNNER_TEMP/release.keystore
+          trap 'rm -f "$key"' EXIT
+          base64 -di <<<"$RELEASE_KEY" >"$key" || { echo "::error::RELEASE_KEY is not the Base64 text of the key."; exit 1; }
+          scripts/release.sh sign apk out "$key"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(scripts/release.sh version)
+          gh release create "v$version" out/*.apk --target "$GITHUB_SHA" --title "Material Radar $version" --notes-file out/notes.md --latest
