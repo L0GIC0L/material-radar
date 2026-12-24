@@ -16,6 +16,14 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Where is the token (yes or no only)
+        run: |
+          echo "secret COPY_TOKEN: ${{ secrets.COPY_TOKEN != '' }}"
+          echo "variable COPY_TOKEN: ${{ vars.COPY_TOKEN != '' }}"
+          echo "secret COPYTOKEN: ${{ secrets.COPYTOKEN != '' }}"
+          echo "secret COPY_KEY: ${{ secrets.COPY_KEY != '' }}"
+          echo "secret COPY_SIGNING_KEY: ${{ secrets.COPY_SIGNING_KEY != '' }}"
+          echo "secret TOKEN: ${{ secrets.TOKEN != '' }}"
       - run: scripts/copy-key.sh
         env:
           RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
