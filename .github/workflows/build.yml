@@ -33,6 +33,10 @@ jobs:
       # To the end, even if a test fails: the rest has its own to say.
       - name: Unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug -Proborazzi.test.record=true --continue
+        env:
+          # Maven Central turns the shared machines of GitHub away now and then, and Robolectric does not ask twice for
+          # Android's classes. So it takes them from Google's copy of Maven Central.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
 
       - name: Build the APKs
         run: |
