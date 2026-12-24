@@ -1,0 +1,4 @@
+# MapLibre brings its rules along; these optional helpers of OkHttp are not on Android.
+-dontwarn org.bouncycastle.jsse.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**

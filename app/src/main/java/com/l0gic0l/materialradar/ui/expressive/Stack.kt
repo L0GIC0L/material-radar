@@ -1,0 +1,124 @@
+package com.l0gic0l.materialradar.ui.expressive
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
+import com.l0gic0l.materialradar.ui.motion.decorativeMotion
+import com.l0gic0l.materialradar.ui.theme.LocalCorners
+import kotlinx.coroutines.delay
+
+/** The shape of row [index] of [count] in a stack: large corners outside the stack, small ones inside it. */
+@Composable
+fun stackShape(index: Int, count: Int): Shape {
+    val big = 24.dp * LocalCorners.current
+    val small = 6.dp * LocalCorners.current
+    val top = if (index == 0) big else small
+    val bottom = if (index == count - 1) big else small
+    return RoundedCornerShape(top, top, bottom, bottom)
+}
+
+/** The shape of card [index] of [count] side by side: large corners at the ends of the row, small ones inside it. */
+@Composable
+fun sideShape(index: Int, count: Int): Shape {
+    val big = 24.dp * LocalCorners.current
+    val small = 6.dp * LocalCorners.current
+    val start = if (index == 0) big else small
+    val end = if (index == count - 1) big else small
+    return RoundedCornerShape(topStart = start, topEnd = end, bottomEnd = end, bottomStart = start)
+}
+
+/** The shape of the card in [row] and [column] of a block of them: large corners on the outside, small ones inside. */
+@Composable
+fun blockShape(row: Int, rows: Int, column: Int, columns: Int): Shape {
+    val big = 24.dp * LocalCorners.current
+    val small = 6.dp * LocalCorners.current
+    fun at(edge: Boolean) = if (edge) big else small
+    val top = row == 0
+    val bottom = row == rows - 1
+    val start = column == 0
+    val end = column == columns - 1
+    return RoundedCornerShape(topStart = at(top && start), topEnd = at(top && end), bottomEnd = at(bottom && end), bottomStart = at(bottom && start))
+}
+
+/** Rows in a stack of rounded cards with a small gap between them, as in Android's Settings. */
+@Composable
+fun <T> Stack(items: List<T>, content: @Composable (T, Shape) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        items.forEachIndexed { i, item -> content(item, stackShape(i, items.size)) }
+    }
+}
+
+/** The heading over a stack. */
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 16.dp, top = 4.dp),
+    )
+}
+
+/** Reaches across the page's [margin] on both sides, so that a row that scrolls sideways runs to the edges of the screen. */
+fun Modifier.overMargin(margin: Dp = 16.dp): Modifier = layout { row, constraints ->
+    val side = margin.roundToPx()
+    val placed = row.measure(constraints.offset(horizontal = 2 * side))
+    layout(placed.width - 2 * side, placed.height) { placed.place(-side, 0) }
+}
+
+/**
+ * Rises into place with a spring when its screen opens, each [index] a moment after the one before.
+ * It plays once: not again after turning the phone or coming back to the screen.
+ */
+@Composable
+fun Modifier.arriving(index: Int): Modifier {
+    var played by rememberSaveable { mutableStateOf(false) }
+    val animate = remember { !played }
+    if (!animate || !decorativeMotion()) return this
+    val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        // Past the first screenful everything arrives together, so a scroll never meets blank rows.
+        delay(35L * index.coerceAtMost(10))
+        progress.animateTo(1f, spec)
+        played = true
+    }
+    return graphicsLayer {
+        val p = progress.value
+        alpha = p.coerceIn(0f, 1f)
+        translationY = (1f - p) * 36.dp.toPx()
+        scaleX = 0.94f + 0.06f * p
+        scaleY = scaleX
+    }
+}
+
+/** [stackShape] for a row that can be tapped: its inner corners open up while [pressed]. */
+@Composable
+fun pressedStackShape(index: Int, count: Int, pressed: Boolean): Shape {
+    val big = 24.dp * LocalCorners.current
+    val small = 6.dp * LocalCorners.current
+    val inner by animateDpAsState(if (pressed) big else small, MaterialTheme.motionScheme.fastSpatialSpec(), label = "rowShape")
+    val round = inner.coerceAtLeast(0.dp)
+    val top = if (index == 0) big else round
+    val bottom = if (index == count - 1) big else round
+    return RoundedCornerShape(top, top, bottom, bottom)
+}

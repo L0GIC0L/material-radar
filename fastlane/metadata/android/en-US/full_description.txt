@@ -1,0 +1,37 @@
+Material Radar shows the weather of the next 14 days for as many places as you like, and a full radar map with storm warnings, lightning, wind and a loop you can wind back to any day since 2010. It wears the colors of your wallpaper and lays itself out for phones, foldables and tablets.
+
+<b>Weather</b>
+<ul>
+<li>A living sky above the forecast: sun, moon, clouds, rain, snow, fog, stars and lightning.</li>
+<li>Rain in the next hours, hour by hour, and 14 days that open up.</li>
+<li>Wind, UV, pressure, air quality, sun and moon, and what the day is good for.</li>
+<li>Five forecast models, and how far they agree.</li>
+<li>Warnings of the US National Weather Service, with what to do.</li>
+</ul>
+
+<b>Radar</b>
+<ul>
+<li>NOAA radar every two minutes for the US, RainViewer for the rest of the world, and a radar forecast up to 18 hours ahead for the lower 48 states.</li>
+<li>Storms that glide from picture to picture instead of jumping, 30 times a second.</li>
+<li>Zoomed in, the nearest NEXRAD station adds its detail: 250 meters instead of a kilometer.</li>
+<li>Every NEXRAD station up close, with the wind inside the storm.</li>
+<li>Past storms: two hours of radar from any day since November 2010.</li>
+<li>Warnings, storm tracks, lightning, moving wind, fronts, hurricanes, wildfires, earthquakes and more over the map.</li>
+<li>Five map styles, satellite pictures and six color scales, one of them safe for color blindness.</li>
+</ul>
+
+<b>In the background</b>
+<ul>
+<li>Updates every 15 minutes to 6 hours, on Wi-Fi only if you like.</li>
+<li>Notifications for warnings, for rain about to start and for the day ahead, with quiet hours.</li>
+<li>Widgets for the forecast and for the radar, which plays the last hour.</li>
+<li>The weather on your watch or band, through Gadgetbridge. For Wear OS there is an app of its own.</li>
+</ul>
+
+<b>Your own look</b>
+<ul>
+<li>Material 3 Expressive with dynamic color or an accent of your own, ready-made looks, light, dark and black, springy or calm motion.</li>
+<li>Side by side on an unfolded phone, above and below the hinge when it stands like a laptop.</li>
+</ul>
+
+No ads, no accounts, no tracking. The weather services see the place rounded to about a kilometer; everything else stays on the phone. The app is no replacement for the emergency alerts of your phone: its warnings can come late, or not at all.

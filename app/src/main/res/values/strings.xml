@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Material Radar</string>
+    <string name="widget_weather">Forecast</string>
+    <string name="widget_weather_about">The weather now, and as many hours and days as fit</string>
+    <string name="widget_radar">Radar</string>
+    <string name="widget_radar_about">The last hour of radar around a place</string>
+    <string name="widget_setup">Set up the widget</string>
+</resources>

@@ -1,0 +1,56 @@
+name: Build APK
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # What was fetched is kept on branches too: Maven Central turns the shared machines of GitHub away now and then.
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+
+      # The screen tests run on Android's own classes, which Robolectric fetches while they run, past Gradle.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
+
+      # To the end, even if a test fails: the rest has its own to say.
+      - name: Unit tests and lint
+        run: ./gradlew testDebugUnitTest lintDebug -Proborazzi.test.record=true --continue
+
+      - name: Build the APKs
+        run: |
+          ./gradlew assembleRelease -PdebugSigned
+          mkdir apk
+          cp app/build/outputs/apk/release/app-release.apk apk/material-radar.apk
+          cp wear/build/outputs/apk/release/wear-release.apk apk/material-radar-wear.apk
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: material-radar-apk
+          path: apk
+
+      # What the screen tests saw, and why a test failed.
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: test-pictures-and-reports
+          path: |
+            */src/test/screenshots
+            */build/reports

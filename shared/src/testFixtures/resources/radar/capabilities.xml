@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE WMT_MS_Capabilities SYSTEM "https://opengeo.ncep.noaa.gov/geoserver/schemas/wms/1.1.1/WMS_MS_Capabilities.dtd">
+<WMT_MS_Capabilities version="1.1.1" updateSequence="18587">
+  <Service>
+    <Name>OGC:WMS</Name>
+    <Title/>
+    <Abstract/>
+    <KeywordList/>
+    <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://opengeo.ncep.noaa.gov/geoserver/"/>
+    <ContactInformation>
+      <ContactPersonPrimary>
+        <ContactPerson/>
+        <ContactOrganization/>
+      </ContactPersonPrimary>
+      <ContactPosition/>
+      <ContactAddress>
+        <AddressType/>
+        <Address/>
+        <City/>
+        <StateOrProvince/>
+        <PostCode/>
+        <Country/>
+      </ContactAddress>
+      <ContactVoiceTelephone/>
+      <ContactFacsimileTelephone/>
+      <ContactElectronicMailAddress/>
+    </ContactInformation>
+    <Fees>none</Fees>
+    <AccessConstraints>none</AccessConstraints>
+  </Service>
+  <Capability><Layer><Layer queryable="1" opaque="0">
+        <Name>conus_bref_qcd</Name>
+        <Title>conus_bref_qcd</Title>
+        <Abstract>Quality Controlled 1km x 1km CONUS Radar Base Reflectivity. This data is provided Multi-Radar-Multi-Sensor (MRMS) algorithm.</Abstract>
+        <KeywordList>
+          <Keyword>conus_bref_qcd</Keyword>
+          <Keyword>WCS</Keyword>
+          <Keyword>ImageMosaic</Keyword>
+        </KeywordList>
+        <SRS>EPSG:4326</SRS>
+        <LatLonBoundingBox minx="-130.0" miny="20.000000782311" maxx="-60.0000015646219" maxy="55.0"/>
+        <BoundingBox SRS="EPSG:4326" minx="-130.0" miny="20.000000782311" maxx="-60.0000015646219" maxy="55.0"/>
+        <Dimension name="time" units="ISO8601"/>
+        <Extent name="time" default="2026-12-23T00:30:11Z" nearestValue="1">2026-12-22T22:32:07.000Z,2026-12-22T22:34:14.000Z,2026-12-22T22:36:19.000Z,2026-12-22T22:38:07.000Z,2026-12-22T22:40:18.000Z,2026-12-22T22:42:08.000Z,2026-12-22T22:44:04.000Z,2026-12-22T22:46:16.000Z,2026-12-22T22:48:13.000Z,2026-12-22T22:50:17.000Z,2026-12-22T22:52:08.000Z,2026-12-22T22:54:08.000Z,2026-12-22T22:56:16.000Z,2026-12-22T22:57:54.000Z,2026-12-22T23:00:13.000Z,2026-12-22T23:02:18.000Z,2026-12-22T23:04:12.000Z,2026-12-22T23:06:19.000Z,2026-12-22T23:08:12.000Z,2026-12-22T23:09:57.000Z,2026-12-22T23:12:22.000Z,2026-12-22T23:14:17.000Z,2026-12-22T23:16:10.000Z,2026-12-22T23:18:20.000Z,2026-12-22T23:20:12.000Z,2026-12-22T23:21:58.000Z,2026-12-22T23:24:05.000Z,2026-12-22T23:26:19.000Z,2026-12-22T23:28:19.000Z,2026-12-22T23:30:20.000Z,2026-12-22T23:32:16.000Z,2026-12-22T23:33:53.000Z,2026-12-22T23:35:58.000Z,2026-12-22T23:38:13.000Z,2026-12-22T23:40:16.000Z,2026-12-22T23:42:18.000Z,2026-12-22T23:44:04.000Z,2026-12-22T23:46:15.000Z,2026-12-22T23:48:03.000Z,2026-12-22T23:50:14.000Z,2026-12-22T23:52:05.000Z,2026-12-22T23:54:04.000Z,2026-12-22T23:56:13.000Z,2026-12-22T23:58:09.000Z,2026-12-23T00:00:16.000Z,2026-12-23T00:02:06.000Z,2026-12-23T00:04:09.000Z,2026-12-23T00:06:16.000Z,2026-12-23T00:08:09.000Z,2026-12-23T00:10:12.000Z,2026-12-23T00:12:18.000Z,2026-12-23T00:13:56.000Z,2026-12-23T00:16:18.000Z,2026-12-23T00:18:11.000Z,2026-12-23T00:20:03.000Z,2026-12-23T00:22:24.000Z,2026-12-23T00:24:03.000Z,2026-12-23T00:26:10.000Z,2026-12-23T00:28:12.000Z,2026-12-23T00:30:11.000Z</Extent>
+        <DataURL>
+          <Format>text/plain</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mrms.ncep.noaa.gov/data/RIDGEII/L2/CONUS/BREF_QCD"/>
+        </DataURL>
+        <Style>
+          <Name>radar_reflectivity</Name>
+          <Title>A boring default style</Title>
+          <Abstract>A sample style for rasters</Abstract>
+          <LegendURL width="500" height="30">
+            <Format>image/png</Format>
+            <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://opengeo.ncep.noaa.gov/geoserver/conus/wms?request=GetLegendGraphic&amp;version=1.1.1&amp;format=image%2Fpng&amp;width=500&amp;height=30&amp;layer=conus_bref_qcd"/>
+          </LegendURL>
+        </Style>
+      </Layer><Layer queryable="1" opaque="0">
+        <Name>conus_cref_qcd</Name>
+        <Title>conus_cref_qcd</Title>
+        <Abstract>Quality Controlled 1km x 1km CONUS Radar Composite Reflectivity. This data is provided Multi-Radar-Multi-Sensor (MRMS) algorithm.</Abstract>
+        <KeywordList>
+          <Keyword>conus_cref_qcd</Keyword>
+          <Keyword>WCS</Keyword>
+          <Keyword>ImageMosaic</Keyword>
+        </KeywordList>
+        <SRS>EPSG:4326</SRS>
+        <LatLonBoundingBox minx="-130.0" miny="20.000000782311" maxx="-60.0000015646219" maxy="55.0"/>
+        <BoundingBox SRS="EPSG:4326" minx="-130.0" miny="20.000000782311" maxx="-60.0000015646219" maxy="55.0"/>
+        <Dimension name="time" units="ISO8601"/>
+        <Extent name="time" default="2026-12-23T00:30:43Z" nearestValue="1">2026-12-22T22:32:43.000Z,2026-12-22T22:34:38.000Z,2026-12-22T22:36:40.000Z,2026-12-22T22:38:43.000Z,2026-12-22T22:40:39.000Z,2026-12-22T22:42:40.000Z,2026-12-22T22:44:38.000Z,2026-12-22T22:46:40.000Z,2026-12-22T22:48:42.000Z,2026-12-22T22:50:40.000Z,2026-12-22T22:52:40.000Z,2026-12-22T22:54:41.000Z,2026-12-22T22:56:39.000Z,2026-12-22T22:58:39.000Z,2026-12-22T23:00:40.000Z,2026-12-22T23:02:41.000Z,2026-12-22T23:04:42.000Z,2026-12-22T23:06:40.000Z,2026-12-22T23:08:40.000Z,2026-12-22T23:10:41.000Z,2026-12-22T23:12:38.000Z,2026-12-22T23:14:40.000Z,2026-12-22T23:16:40.000Z,2026-12-22T23:18:41.000Z,2026-12-22T23:20:39.000Z,2026-12-22T23:22:40.000Z,2026-12-22T23:24:41.000Z,2026-12-22T23:26:43.000Z,2026-12-22T23:28:39.000Z,2026-12-22T23:30:40.000Z,2026-12-22T23:32:41.000Z,2026-12-22T23:34:41.000Z,2026-12-22T23:36:39.000Z,2026-12-22T23:38:39.000Z,2026-12-22T23:40:40.000Z,2026-12-22T23:42:41.000Z,2026-12-22T23:44:40.000Z,2026-12-22T23:46:40.000Z,2026-12-22T23:48:40.000Z,2026-12-22T23:50:41.000Z,2026-12-22T23:52:40.000Z,2026-12-22T23:54:40.000Z,2026-12-22T23:56:42.000Z,2026-12-22T23:58:41.000Z,2026-12-23T00:00:43.000Z,2026-12-23T00:02:42.000Z,2026-12-23T00:04:39.000Z,2026-12-23T00:06:39.000Z,2026-12-23T00:08:38.000Z,2026-12-23T00:10:39.000Z,2026-12-23T00:12:40.000Z,2026-12-23T00:14:37.000Z,2026-12-23T00:16:42.000Z,2026-12-23T00:18:41.000Z,2026-12-23T00:20:38.000Z,2026-12-23T00:22:39.000Z,2026-12-23T00:24:40.000Z,2026-12-23T00:26:38.000Z,2026-12-23T00:28:39.000Z,2026-12-23T00:30:43.000Z</Extent>
+        <DataURL>
+          <Format>text/plain</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mrms.ncep.noaa.gov/data/RIDGEII/L2/CONUS/CREF_QCD"/>
+        </DataURL>
+        <Style>
+          <Name>radar_reflectivity</Name>
+          <Title>A boring default style</Title>
+          <Abstract>A sample style for rasters</Abstract>
+          <LegendURL width="500" height="30">
+            <Format>image/png</Format>
+            <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://opengeo.ncep.noaa.gov/geoserver/conus/wms?request=GetLegendGraphic&amp;version=1.1.1&amp;format=image%2Fpng&amp;width=500&amp;height=30&amp;layer=conus_cref_qcd"/>
+          </LegendURL>
+        </Style>
+      </Layer><Layer queryable="1" opaque="0">
+        <Name>conus_neet_v18</Name>
+        <Title>conus_neet_v18</Title>
+        <Abstract>1km x 1km CONUS Radar Enhanced Echo Tops. This data is provided Multi-Radar-Multi-Sensor (MRMS) algorithm.</Abstract>
+        <KeywordList>
+          <Keyword>conus_neet_v18</Keyword>
+          <Keyword>WCS</Keyword>
+          <Keyword>ImageMosaic</Keyword>
+        </KeywordList>
+        <SRS>EPSG:4326</SRS>
+        <LatLonBoundingBox minx="-130.0" miny="20.000000782311" maxx="-60.0000015646219" maxy="55.0"/>
+        <BoundingBox SRS="EPSG:4326" minx="-130.0" miny="20.000000782311" maxx="-60.0000015646219" maxy="55.0"/>
+        <Dimension name="time" units="ISO8601"/>
+        <Extent name="time" default="2026-12-23T00:28:39Z" nearestValue="1">2026-12-22T22:30:38.000Z,2026-12-22T22:32:43.000Z,2026-12-22T22:34:37.000Z,2026-12-22T22:36:38.000Z,2026-12-22T22:38:43.000Z,2026-12-22T22:40:39.000Z,2026-12-22T22:42:40.000Z,2026-12-22T22:44:38.000Z,2026-12-22T22:46:40.000Z,2026-12-22T22:48:42.000Z,2026-12-22T22:50:40.000Z,2026-12-22T22:52:40.000Z,2026-12-22T22:54:41.000Z,2026-12-22T22:56:39.000Z,2026-12-22T22:58:39.000Z,2026-12-22T23:00:40.000Z,2026-12-22T23:02:41.000Z,2026-12-22T23:04:37.000Z,2026-12-22T23:06:40.000Z,2026-12-22T23:08:39.000Z,2026-12-22T23:10:41.000Z,2026-12-22T23:12:38.000Z,2026-12-22T23:14:40.000Z,2026-12-22T23:16:39.000Z,2026-12-22T23:18:39.000Z,2026-12-22T23:20:39.000Z,2026-12-22T23:22:39.000Z,2026-12-22T23:24:40.000Z,2026-12-22T23:26:37.000Z,2026-12-22T23:28:38.000Z,2026-12-22T23:30:40.000Z,2026-12-22T23:32:40.000Z,2026-12-22T23:34:38.000Z,2026-12-22T23:36:39.000Z,2026-12-22T23:38:39.000Z,2026-12-22T23:40:40.000Z,2026-12-22T23:42:41.000Z,2026-12-22T23:44:38.000Z,2026-12-22T23:46:40.000Z,2026-12-22T23:48:40.000Z,2026-12-22T23:50:39.000Z,2026-12-22T23:52:42.000Z,2026-12-22T23:54:41.000Z,2026-12-22T23:56:42.000Z,2026-12-22T23:58:41.000Z,2026-12-23T00:00:38.000Z,2026-12-23T00:02:42.000Z,2026-12-23T00:04:42.000Z,2026-12-23T00:06:39.000Z,2026-12-23T00:08:38.000Z,2026-12-23T00:10:39.000Z,2026-12-23T00:12:40.000Z,2026-12-23T00:14:40.000Z,2026-12-23T00:16:37.000Z,2026-12-23T00:18:41.000Z,2026-12-23T00:20:38.000Z,2026-12-23T00:22:39.000Z,2026-12-23T00:24:40.000Z,2026-12-23T00:26:38.000Z,2026-12-23T00:28:39.000Z</Extent>
+        <DataURL>
+          <Format>text/plain</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mrms.ncep.noaa.gov/data/RIDGEII/L2/CONUS/NEET_V18"/>
+        </DataURL>
+        <Style>
+          <Name>radar_echo_tops</Name>
+          <Title>A boring default style</Title>
+          <Abstract>A sample style for rasters</Abstract>
+          <LegendURL width="500" height="30">
+            <Format>image/png</Format>
+            <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://opengeo.ncep.noaa.gov/geoserver/conus/wms?request=GetLegendGraphic&amp;version=1.1.1&amp;format=image%2Fpng&amp;width=500&amp;height=30&amp;layer=conus_neet_v18"/>
+          </LegendURL>
+        </Style>
+      </Layer><Layer queryable="1" opaque="0">
+        <Name>conus_pcpn_typ</Name>
+        <Title>conus_pcpn_typ</Title>
+        <Abstract>1km x 1km CONUS Radar Precipitation Type. This data is provided Multi-Radar-Multi-Sensor (MRMS) algorithm.</Abstract>
+        <KeywordList>
+          <Keyword>conus_pcpn_typ</Keyword>
+          <Keyword>WCS</Keyword>
+          <Keyword>ImageMosaic</Keyword>
+        </KeywordList>
+        <SRS>EPSG:4326</SRS>
+        <LatLonBoundingBox minx="-130.0" miny="20.000000782311" maxx="-60.0000015646219" maxy="55.0"/>
+        <BoundingBox SRS="EPSG:4326" minx="-130.0" miny="20.000000782311" maxx="-60.0000015646219" maxy="55.0"/>
+        <Dimension name="time" units="ISO8601"/>
+        <Extent name="time" default="2026-12-23T00:30:00Z" nearestValue="1">2026-12-22T22:32:00.000Z,2026-12-22T22:34:00.000Z,2026-12-22T22:36:00.000Z,2026-12-22T22:38:00.000Z,2026-12-22T22:40:00.000Z,2026-12-22T22:42:00.000Z,2026-12-22T22:44:00.000Z,2026-12-22T22:46:00.000Z,2026-12-22T22:48:00.000Z,2026-12-22T22:50:00.000Z,2026-12-22T22:52:00.000Z,2026-12-22T22:54:00.000Z,2026-12-22T22:56:00.000Z,2026-12-22T22:58:00.000Z,2026-12-22T23:00:00.000Z,2026-12-22T23:02:00.000Z,2026-12-22T23:04:00.000Z,2026-12-22T23:06:00.000Z,2026-12-22T23:08:00.000Z,2026-12-22T23:10:00.000Z,2026-12-22T23:12:00.000Z,2026-12-22T23:14:00.000Z,2026-12-22T23:16:00.000Z,2026-12-22T23:18:00.000Z,2026-12-22T23:20:00.000Z,2026-12-22T23:22:00.000Z,2026-12-22T23:24:00.000Z,2026-12-22T23:26:00.000Z,2026-12-22T23:28:00.000Z,2026-12-22T23:30:00.000Z,2026-12-22T23:32:00.000Z,2026-12-22T23:34:00.000Z,2026-12-22T23:36:00.000Z,2026-12-22T23:38:00.000Z,2026-12-22T23:40:00.000Z,2026-12-22T23:42:00.000Z,2026-12-22T23:44:00.000Z,2026-12-22T23:46:00.000Z,2026-12-22T23:48:00.000Z,2026-12-22T23:50:00.000Z,2026-12-22T23:52:00.000Z,2026-12-22T23:54:00.000Z,2026-12-22T23:56:00.000Z,2026-12-22T23:58:00.000Z,2026-12-23T00:00:00.000Z,2026-12-23T00:02:00.000Z,2026-12-23T00:04:00.000Z,2026-12-23T00:06:00.000Z,2026-12-23T00:08:00.000Z,2026-12-23T00:10:00.000Z,2026-12-23T00:12:00.000Z,2026-12-23T00:14:00.000Z,2026-12-23T00:16:00.000Z,2026-12-23T00:18:00.000Z,2026-12-23T00:20:00.000Z,2026-12-23T00:22:00.000Z,2026-12-23T00:24:00.000Z,2026-12-23T00:26:00.000Z,2026-12-23T00:28:00.000Z,2026-12-23T00:30:00.000Z</Extent>
+        <DataURL>
+          <Format>text/plain</Format>
+          <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://mrms.ncep.noaa.gov/data/RIDGEII/L2/CONUS/PCPN_TYP"/>
+        </DataURL>
+        <Style>
+          <Name>radar_precip_type</Name>
+          <Title>A boring default style</Title>
+          <Abstract>A sample style for rasters</Abstract>
+          <LegendURL width="500" height="30">
+            <Format>image/png</Format>
+            <OnlineResource xmlns:xlink="http://www.w3.org/1999/xlink" xlink:type="simple" xlink:href="https://opengeo.ncep.noaa.gov/geoserver/conus/wms?request=GetLegendGraphic&amp;version=1.1.1&amp;format=image%2Fpng&amp;width=500&amp;height=30&amp;layer=conus_pcpn_typ"/>
+          </LegendURL>
+        </Style>
+      </Layer></Layer></Capability></WMT_MS_Capabilities>
