@@ -1,8 +1,10 @@
 name: Release
 
-# Only by hand: Actions, Release, "Run workflow". It publishes the version that main has in its build files.
-# It needs one secret, RELEASE_KEY: the signing key in Base64.
+# Publishes the version that main has in its build files, as soon as that is a new one. After a failure it can be started
+# again by hand: Actions, Release, "Run workflow". It needs one secret, RELEASE_KEY: the signing key in Base64.
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,27 +13,44 @@ permissions:
 concurrency: release
 
 jobs:
-  # Runs the tools and libraries of others, so it gets neither the key nor the right to publish.
-  build:
+  # Most changes to main bring no new version. Then this is all that runs.
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.version.outputs.new }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - name: Can this be released?
+      - name: Is this version new?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Releases are made from main."; exit 1; }
           version=$(scripts/release.sh version)
           tags=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name')
           if grep -qxE "v?${version//./\\.}" <<<"$tags"; then
-            echo "::error::$version is already released. Raise versionName and versionCode in app and wear first."; exit 1
+            echo "::notice::$version is already released, so there is nothing to do. For a new release raise versionName and versionCode in app and wear."
+            echo "new=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "$version is new"
+            echo "new=true" >>"$GITHUB_OUTPUT"
           fi
-          echo "$version is new"
+
+  # Runs the tools and libraries of others, so it gets neither the key nor the right to publish.
+  build:
+    needs: check
+    if: needs.check.outputs.new == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v5
         with:

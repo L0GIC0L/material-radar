@@ -119,9 +119,9 @@ The second line leaves APKs that can be installed right away in `app/build/outpu
 apps need is in `shared`.
 
 To release, raise `versionCode` and `versionName` in `app` and `wear`, write what is new to
-`fastlane/metadata/android/en-US/changelogs/(versionCode).txt`, and once that is in `main`, press "Run workflow" under
-Actions, Release. It tests, builds, signs and publishes. The secret `RELEASE_KEY` holds the signing key in Base64; with any
-other key it stops, since phones would refuse the update.
+`fastlane/metadata/android/en-US/changelogs/(versionCode).txt`. Once that is merged into `main`, the workflow Release tests,
+builds, signs and publishes it. Changes that leave the version alone release nothing. The secret `RELEASE_KEY` holds the
+signing key in Base64; with any other key it stops, since phones would refuse the update.
 
 Two workflows run on every pull request. One tests and builds. The other drives the apps on emulators (`scripts/qa`): a
 phone, a foldable, an old phone with Android 8, and watches with Wear OS 3, 4, 5 and 6. It sends the weather to the real
