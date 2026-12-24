@@ -4,6 +4,8 @@
 set -euo pipefail
 OWNER=L0GIC0L
 HOME_REPO=$OWNER/material-radar
+# The token was saved under this name.
+TOKEN_SECRET=COPY_KEY
 # The same as CERT in release.sh.
 CERT=126dca49cc7c189ebe09f9d6667fc1c390b0a7f60f9685f5a8d46f7cf65f3819
 APPS=(Chances Classy_Calc AndSlice Anduino Emotional_Chess FEundation FileFold Foodie NPP-Tracker Pepperjack Photogram Roulade Viber)
@@ -19,8 +21,14 @@ cert=$(sed -n 's/.*SHA256: //p' <<<"$list" | tr -d ': ' | tr A-F a-f | sort -u)
 echo "::notice::RELEASE_KEY is the key that signed Material Radar."
 
 COPY_TOKEN=$(tr -d '[:space:]' <<<"${COPY_TOKEN:-}")
-[ -n "$COPY_TOKEN" ] || die "The secret COPY_TOKEN is missing in $HOME_REPO. Nothing was copied."
+[ -n "$COPY_TOKEN" ] || die "The secret $TOKEN_SECRET is missing in $HOME_REPO. Nothing was copied."
 export GH_TOKEN=$COPY_TOKEN
+# Only the one-day token made for this may be used, deleted and revoked.
+[[ $COPY_TOKEN == github_pat_* ]] || die "$TOKEN_SECRET is not a fine-grained GitHub token. Nothing was copied."
+head=$(gh api -i /user 2>/dev/null) || die "GitHub does not accept the token in $TOKEN_SECRET. Nothing was copied."
+ends=$(tr -d '\r' <<<"$head" | sed -n 's/^github-authentication-token-expiration: //Ip')
+[ -n "$ends" ] && [ "$(date -d "$ends" +%s)" -lt "$(date -d '+2 days' +%s)" ] ||
+  die "The token in $TOKEN_SECRET does not run out within two days (${ends:-no end date}). Nothing was copied."
 failed=()
 for app in "${APPS[@]}"; do
   if printf %s "$RELEASE_KEY" | gh secret set RELEASE_KEY --repo "$OWNER/$app"; then
@@ -32,7 +40,7 @@ done
 [ ${#failed[@]} = 0 ] || die "Not copied to: ${failed[*]}. Does the token cover these repositories, with Secrets set to read and write?"
 
 # Only the token goes. RELEASE_KEY stays: Material Radar's releases need it.
-gh secret delete COPY_TOKEN --repo "$HOME_REPO"
+gh secret delete "$TOKEN_SECRET" --repo "$HOME_REPO"
 unset GH_TOKEN
 printf '{"credentials":["%s"]}' "$COPY_TOKEN" |
   curl -fsS -o /dev/null -X POST -H "Accept: application/vnd.github+json" --data-binary @- https://api.github.com/credentials/revoke ||
