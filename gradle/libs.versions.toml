@@ -25,6 +25,8 @@ maplibre = "13.8.1"
 # a second, where 4 waited until the first one had given up.
 okhttp = "5.5.1"
 junit = "4.13.2"
+# The same as the library that comes with the adaptive layouts.
+window = "1.5.0"
 robolectric = "4.17"
 roborazzi = "1.76.0"
 
@@ -66,6 +68,7 @@ okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver",
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
+androidx-window-testing = { group = "androidx.window", name = "window-testing", version.ref = "window" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
 roborazzi = { group = "io.github.takahirom.roborazzi", name = "roborazzi", version.ref = "roborazzi" }
 roborazzi-compose = { group = "io.github.takahirom.roborazzi", name = "roborazzi-compose", version.ref = "roborazzi" }

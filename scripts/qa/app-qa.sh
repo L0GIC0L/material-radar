@@ -74,6 +74,15 @@ film 08-radar 8
 if [ "$PHONE" = pixel_fold ]; then
   adb shell cmd device_state print-states | tee "$OUT/states.txt"
   state() { grep -oE "identifier=[0-9]+, name='$1'" "$OUT/states.txt" | grep -oE "[0-9]+" | head -n 1; }
+  # Half open, all that can be switched on lies beside the map, on the other side of the hinge, without being asked for.
+  sides() {
+    if [ "$1" = HALF_OPENED ]; then expect "Storm tracks"
+    elif dump && find_node "Storm tracks" >/dev/null; then fail "the page lies on two sides though the phone is $1"; fi
+  }
+  # An emulator has its hinge from an overlay, which reaches a new app a moment after it was installed. An app that was
+  # started before that never learns of the hinge, so it starts anew.
+  adb shell am force-stop "$PKG"
+  open_at weather; weather "Feels like"
   # Folding must keep the place, the page and the map.
   for name in CLOSED HALF_OPENED OPENED; do
     id=$(state "$name")
@@ -81,7 +90,7 @@ if [ "$PHONE" = pixel_fold ]; then
     adb shell cmd device_state state "$id"; sleep 4
     [ "$name" = CLOSED ] && adb shell input keyevent KEYCODE_WAKEUP && adb shell wm dismiss-keyguard && sleep 2
     size
-    open_at radar; sleep 5; picture "20-radar-$name"
+    open_at radar; sleep 5; picture "20-radar-$name"; sides "$name"
     open_at weather; sleep 3; picture "21-weather-$name"
     # Turned, the hinge lies across the screen: the phone stands like a laptop.
     if [ "$name" != CLOSED ]; then
@@ -89,7 +98,7 @@ if [ "$PHONE" = pixel_fold ]; then
       adb shell settings put system user_rotation 1; sleep 3
       open_at radar; sleep 4; picture "22-radar-$name-turned"
       # Without a graphics chip the first picture in the new size can take longer than that.
-      sleep 5; picture "22-radar-$name-turned-later"
+      sleep 5; picture "22-radar-$name-turned-later"; sides "$name"
       open_at weather; sleep 3; picture "23-weather-$name-turned"
       adb shell settings put system user_rotation 0; sleep 2
     fi
