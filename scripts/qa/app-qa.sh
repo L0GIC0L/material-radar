@@ -79,17 +79,6 @@ if [ "$PHONE" = pixel_fold ]; then
     if [ "$1" = HALF_OPENED ]; then expect "Storm tracks"
     elif dump && find_node "Storm tracks" >/dev/null; then fail "the page lies on two sides though the phone is $1"; fi
   }
-  # Trial, not to stay: which process of the app knows the hinge?
-  half() {
-    adb shell cmd device_state state "$(state HALF_OPENED)"; sleep 4
-    open_at radar; sleep 4; picture "$1"
-    for _ in 1 2 3; do dump && break; sleep 1; done
-    if [ ! -f "$OUT/ui.xml" ]; then log "trial $1: cannot be read"
-    elif find_node "Storm tracks" >/dev/null; then log "trial $1: split"
-    else log "trial $1: flat"; fi
-    adb shell cmd device_state state "$(state OPENED)"; sleep 3
-  }
-  half 60-first-process
   # An emulator has its hinge from an overlay, which reaches a new app a moment after it was installed. An app that was
   # started before that never learns of the hinge, so it starts anew.
   adb shell am force-stop "$PKG"
@@ -113,22 +102,6 @@ if [ "$PHONE" = pixel_fold ]; then
       open_at weather; sleep 3; picture "23-weather-$name-turned"
       adb shell settings put system user_rotation 0; sleep 2
     fi
-  done
-  for i in 1 2 3 4 5 6; do
-    adb shell am force-stop "$PKG"; open_at radar; sleep 3
-    half "61-new-process-$i"
-  done
-  adb shell cmd overlay list >"$OUT/overlays.txt"
-  hinge=$(grep -F "[x]" "$OUT/overlays.txt" | grep -oE "com\.android\.internal\.emulation\.[A-Za-z0-9_.]+" | head -n 1)
-  log "trial: the hinge is in '$hinge'"
-  for i in 1 2 3; do
-    adb shell am force-stop "$PKG"
-    adb shell cmd overlay disable --user 0 "$hinge"; sleep 4
-    open_at radar; sleep 4
-    adb shell cmd overlay enable --user 0 "$hinge"; sleep 5
-    half "62-overlay-came-late-$i"
-    adb shell am force-stop "$PKG"; open_at radar; sleep 3
-    half "63-overlay-was-there-$i"
   done
   adb shell cmd device_state state reset; sleep 3
   open_at weather

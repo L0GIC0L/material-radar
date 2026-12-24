@@ -213,7 +213,7 @@ expect "Radar pictures" && picture 31-opened-by-tile
 to_face
 faces=com.google.android.wearable.watchface
 face=$faces.rwf/$faces.numerique.NumeriqueWatchFaceService
-for trial in 1 2 3; do
+for _ in 1 2 3; do
   wear SURFACE set-watchface --ecn component "$face" || fail "the watch face cannot be changed"
   sleep 6
   set=0
@@ -222,9 +222,7 @@ for trial in 1 2 3; do
     wear SURFACE set-complication --ecn component "$PKG/$CODE.glance.$source" --ecn watchface "$face" --ei slot "$slot" --ei type 3 && set=$((set + 1))
     slot=$((slot + 1))
   done
-  # Trial, not to stay: does it work again after the face was taken off?
-  log "trial $trial: $set of 4 are on the face"
-  [ "$trial" = 3 ] && break
+  [ "$set" -gt 0 ] && break
   # Now and then a face says that it has no room for any, and goes on saying so until it has been taken off.
   wear SURFACE unset-watchface
   sleep 6
